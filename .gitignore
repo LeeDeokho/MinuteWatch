@@ -1,0 +1,38 @@
+# macOS and local development
+.DS_Store
+._*
+__MACOSX/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+.idea/
+.vscode/
+*.zip
+
+# Credentials, login caches and local overrides
+.env
+.env.*
+!.env.example
+.codex/
+ResearchProfile/
+auth.json
+credentials*.json
+*secret*.json
+*.pem
+*.key
+settings.local.json
+
+# MinuteWatch runtime files and order records
+*.sqlite3*
+*.db
+*.db-*
+*.log
+*.jsonl
+runs/
+pending.txt
+pair.lock
+HALT
+halt-*
