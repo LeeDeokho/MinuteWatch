@@ -1,0 +1,11 @@
+{
+  "watch": {"KR": ["000270", "005930"], "US": ["C", "AAPL"]},
+  "levels": {"KR": {}, "US": {}},
+  "scan_minutes": 1,
+  "auto_candidates": 24,
+  "moves_pct": {"1": 1.0, "3": 1.8, "5": 2.5},
+  "volume_multiple": 2.0,
+  "max_spread_pct": 0.3,
+  "cooldown_minutes": 10,
+  "mac_notifications": true
+}

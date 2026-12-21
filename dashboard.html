@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MinuteWatch · 한미 주식 감시</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#14263c;--muted:#53677e;--line:#dfE6ef;--teal:#007663;--up:#c13b33;--dn:#1b5cc6}
+body{margin:0;background:#f3f6fa;color:var(--ink);font:15px/1.52 -apple-system,BlinkMacSystemFont,"Noto Sans CJK KR",sans-serif;letter-spacing:-.3px;font-variant-numeric:tabular-nums;word-break:keep-all}
+header{background:#102742;color:white}header>div,main{max-width:1200px;padding:0 28px;margin:auto}
+header>div,.line,.end,.bar,.tools,nav{display:flex;align-items:center;gap:12px}
+header>div,.line,.bar{justify-content:space-between;flex-wrap:wrap}
+header>div{min-height:72px;padding-top:14px;padding-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.6px}
+svg{width:32px;height:32px}
+header span{font-size:13px;color:#cfdeeb}
+h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-1px}h2{font-size:18px}
+.end,nav,.tools{flex-wrap:wrap}
+main{padding-top:26px;padding-bottom:40px}
+.note,small,.small{font-size:13px;color:var(--muted)}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--teal);background:#e2f5f0;border-radius:6px;padding:5px 10px}
+.tag.test,#warn{color:#914b12;background:#fff0ce}
+#notice,#warn{margin:14px 0;border-radius:9px;padding:11px 15px;font-size:14px}
+#notice{color:#714209;background:#ffefc9}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.card{border:1px solid var(--line);background:white;border-radius:14px;overflow:hidden}
+.stats .card{padding:17px 20px}
+.stats strong{font-size:19px}.stats p{margin-top:8px}
+.grid{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(282px,1fr);gap:16px;align-items:start}
+.bar{padding:17px 18px;border-bottom:1px solid var(--line)}
+button,a{font:inherit;cursor:pointer}
+button{border:1px solid var(--line);color:var(--ink);background:white;padding:7px 12px;border-radius:7px;font-size:13px}
+button:hover{background:#f0f6f9}button[aria-pressed=true],button.primary{color:white;background:#164c71;border-color:#164c71}
+nav{gap:5px}
+table{border-collapse:collapse;font-size:14px;width:100%;white-space:nowrap}
+th,td{text-align:right;border-bottom:1px solid #edf0f5;padding:13px 8px}
+th{font-weight:500;background:#f8fafc;color:var(--muted);font-size:12px}
+th:first-child,td:first-child{text-align:left;padding-left:18px}td:last-child,th:last-child{padding-right:18px}
+td:nth-child(2){font-weight:600}
+td button{padding:0;border:0;max-width:145px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:14px;font-weight:650;text-align:left;color:#183653}
+td small{display:block;font-size:12px} .legend{padding:13px 18px}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.muted{color:var(--muted)}.scroll{overflow:auto}
+.signal{padding:16px 18px;border-bottom:1px solid var(--line)}
+.signal p{margin:6px 0}.signal button{margin-top:6px}
+.signal b{font-size:16px}
+#events{max-height:550px;overflow:auto}
+.none{padding:32px 18px;text-align:center;color:var(--muted)}
+details{margin-top:18px;padding:16px 20px;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+details p{margin:9px 0}
+footer{padding:16px 0;font-size:13px;color:var(--muted)}
+dialog{color:var(--ink);width:min(455px,95vw);border:0;border-radius:16px;padding:24px;box-shadow:0 12px 60px #12284433}
+dialog::backdrop{background:#0e223765}
+dialog p{margin:12px 0}
+a{color:#145a88;text-underline-offset:3px}
+@media(max-width:1030px){.grid{grid-template-columns:100%}#events{max-height:360px}}
+@media(max-width:620px){header>div,main{padding-left:13px;padding-right:13px}.stats{grid-template-columns:100%;gap:8px}.stats .card{padding:12px 15px}.bar{padding:14px}h1{font-size:22px}th,td{padding:11px 6px}td button{max-width:100px}.line{gap:6px}th:first-child,td:first-child{padding-left:12px}td:last-child,th:last-child{padding-right:12px}table{font-size:13px}.brand{font-size:19px}}
+form{padding:13px 0;margin-bottom:15px;border-block:1px solid var(--line)}
+form label{display:block;flex:1;min-width:90px;font-size:13px;color:var(--muted)}
+input{display:block;width:100%;border:1px solid #bfcdda;border-radius:6px;padding:8px;margin:5px 0 10px;font-size:16px}
+#ack{font-size:13px;color:var(--teal)}
+@media(max-width:470px){table{white-space:normal}thead th:last-child{width:44px}td:nth-child(n+2){white-space:nowrap}body #rows td,body thead th{font-size:11px;padding:11px 3px}body #rows td:first-child,body thead th:first-child{padding-left:7px}td:first-child button{font-size:12px;max-width:65px;white-space:nowrap}td small{font-size:10px;overflow-wrap:anywhere}}
+
+[hidden]{display:none!important}
+body{background:#f2f5f9}
+header .tag{background:#1d4059;color:#a9f3e3;border:1px solid #37657d}
+header .test{background:#ffefca;color:#7c4a04;border:0}
+#research{margin:0 0 22px}
+#research .bar{padding:17px 21px}
+#research .bar h2{letter-spacing:-.55px}
+#research .bar small{display:block;margin-top:3px}
+#research .bar button{font-weight:600;padding:8px 14px}
+#research .bar button.primary{background:#087563;border-color:#087563}
+.label{font-size:12px;color:#067663;font-weight:700;letter-spacing:.6px}
+#brief{padding:20px 22px}
+#brief h3{margin:0;font-size:20px;letter-spacing:-.7px}
+#brief h4{margin:0;font-size:13px;color:#214662}
+#brief p{margin-top:5px;overflow-wrap:anywhere;font-size:14px;line-height:1.65}
+#brief .lead{margin:9px 0 15px;font-size:15px}
+.columns{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:15px 17px;background:#f3f7fa;border-radius:10px}
+.columns>div{min-width:0}
+.columns>div+div{padding-left:20px;border-left:1px solid #dce4eb}
+#refs{display:flex;flex-wrap:wrap;gap:7px 18px;margin-top:12px;overflow-wrap:anywhere}
+#refs a{font-size:13px}
+#journal{width:auto;max-width:100%;padding:7px;border:1px solid #d6e0eb;border-radius:7px;color:var(--ink);background:white;font-size:13px}
+#research .bottom{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:11px 21px 15px;border-top:1px solid var(--line)}
+#research .bottom small{flex:1;min-width:180px}
+#progress{color:#145476;margin:0;background:#ecf5fc;padding:10px 20px;overflow-wrap:anywhere}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible, select:focus-visible{outline:3px solid #02846d;outline-offset:3px}
+#ticket{width:min(525px,95vw)}#ticket form{border-bottom:0;margin-bottom:0;padding-bottom:0}
+#ticket textarea{width:100%;padding:10px;resize:vertical;box-sizing:border-box;background:#f5f8fc;border:1px solid var(--line);border-radius:8px;margin:6px 0}
+#ticket .cost{padding:13px 16px;background:#edf7f5;color:#145548;border-radius:10px;line-height:1.7}
+#ticket .cost.error{background:#fff1e6;color:#8c3c20}
+#ticket .line label{min-width:132px}
+@media(max-width:740px){.columns{grid-template-columns:1fr;gap:14px}.columns>div+div{padding:12px 0 0;border:0;border-top:1px solid #dce4eb}#brief,#research .bar{padding:15px}#research .bottom{padding:12px 15px}#research .bar .end{gap:6px;max-width:100%}#research .bar button{padding:7px 12px}.line>*{max-width:100%}#brief h3{font-size:18px}}
+#policy{padding:21px 22px 17px;margin-bottom:20px}
+#policy .line h1{font-size:22px}
+#policy .counters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin:16px 0}
+#policy .counters>div{border-left:2px solid #d3e9e4;padding-left:14px}
+#policy .counters>div:first-child{border-left-color:#00816e}
+#policy strong{font-size:21px;display:block;margin:3px 0;font-weight:650}
+#policy progress{display:block;margin-top:8px;width:93%;height:7px;accent-color:#0b806d}
+#policy .callout{display:flex;gap:6px 18px;flex-wrap:wrap;background:#ecf6f3;color:#105847;padding:12px 14px;border-radius:8px;font-size:14px;margin-bottom:12px}
+#policy .liveicon{background:#fff1ef;color:#a92f18}
+#policy .test{background:#ffefd0;color:#824407}
+#policy .notice{font-size:13px;color:#924023}
+#policyMeta{overflow-wrap:anywhere}
+@media(max-width:640px){#policy{padding:15px}#policy .counters{grid-template-columns:1fr 1fr;gap:11px}#policy .counters>div:first-child{grid-column:1/-1}#policy strong{font-size:19px}#policy .counters>div{padding-left:10px}#policy .line h1{font-size:19px}}
+</style>
+</head><body>
+<header><div>
+<b class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#77e2cd"/><path d="M6 20h6l4-10 5 16 4-10h5" fill="none" stroke="#112947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>MinuteWatch</b>
+<div class="end"><span><span id="navlabel">맥에서 실행 중</span>　·　<span id="role">주문 전송 불가</span></span><span class="tag" id="mode">연결 확인 중</span></div>
+</div></header>
+<main>
+<div id="warn" hidden role="alert"></div>
+<div id="notice" hidden>화면 점검용 가상 데이터입니다. 실시간 시세와 계좌에 연결되지 않았습니다.</div>
+<section id="policy" class="card" hidden>
+<div class="line"><h1>승인한 매매 규칙</h1><span class="tag" id="liveLabel"></span></div>
+<div class="counters">
+<div><small>남은 매수 한도 · 추정 비용 기준</small><strong id="available"></strong><small id="used"></small><progress id="meter" aria-label="누적 사용 비율"></progress></div>
+<div><small>등록한 매수·매도 쌍</small><strong id="numOrders"></strong><small id="marketList"></small></div>
+<div><small>승인 종료일 · 한국 시간</small><strong id="ends"></strong><small>매도금 재사용 없음</small></div>
+</div>
+<div class="callout" role="status"><b id="runStatus"></b><span id="currentPair"></span></div>
+<p id="policyMeta" class="notice"></p>
+</section>
+<section class="card" id="research" hidden>
+<div class="bar"><div><div class="label">CODEX　/　기업 조사</div>
+<h2>주가를 바꿀 다음 사건</h2><small id="allowance"></small></div>
+<div class="end"><select id="journal" aria-label="조사 기록"></select>
+<button id="findKR" class="primary">한국 조사</button><button id="findUS" class="primary">미국 조사</button></div></div>
+<div id="progress" hidden role="status"></div>
+<div id="brief"></div>
+<div class="bottom"><small id="guard"></small>
+<button id="prepare" hidden>이 종목으로 주문안 작성</button></div></section>
+<section id="quotes"><div class="line"><h1>장중 움직임</h1><span class="small" id="last">첫 점검 대기 중</span></div>
+
+
+<div class="stats" id="stats"></div>
+<div class="grid">
+<div class="card">
+<div class="bar"><h2>분봉 분석 <span id="count"></span></h2>
+<nav aria-label="종목 표시"><button data-mode="all" aria-pressed="true">전체</button><button data-mode="pinned" aria-pressed="false">관심</button><button data-mode="event" aria-pressed="false">신호</button></nav></div>
+<div class="scroll"><table>
+<thead><tr><th>종목</th><th>분봉 종가</th><th>1분</th><th>3분</th><th>5분</th><th>거래량 배수</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div class="small legend">종목명을 눌러 가격 알림을 설정하세요. 거래량은 직전 10개 분봉의 중앙값과 비교해요.</div>
+</div>
+<aside class="card"><div class="bar"><h2>최근 알림</h2><small>한국 시각</small></div><div id="events"></div></aside>
+</div>
+<details class="card"><summary>감시 규칙과 데이터 범위</summary><p id="rules"></p><p>매회 거래소별 보통주 현재가를 모아 움직임이 큰 종목과 설정한 관심 종목을 분봉으로 확인합니다. 자동 선별이 0개면 관심 종목과 가격 기준을 입력한 종목만 봅니다. 시세 누락이나 오래된 호가가 있으면 신호가 빠질 수 있어요.</p><p>국내는 통합 시세, 미국은 일부 거래소 시세입니다. 앱 안의 기록은 종료 시 지워집니다.</p></details>
+</section><footer>시세 감시와 주문 전송은 분리되어 있어요. 주문안은 맥에 복사한 뒤 Pair.command에서 계좌와 조건을 직접 확인해야 해요.</footer>
+</main>
+<dialog id="detail" aria-labelledby="heading">
+<div class="line"><h2 id="heading"></h2><button id="close">닫기</button></div>
+<div id="content"></div>
+<form id="limits">
+<b>가격 알림</b> <small>다음 점검부터 종료할 때까지</small>
+<div class="line">
+<label>하한<input type="number" min="0" step="any" id="low" placeholder="선택"></label>
+<label>상한<input type="number" min="0" step="any" id="high" placeholder="선택"></label>
+</div>
+<div class="end"><button type="submit">알림 설정</button><button id="clear" type="button">해제</button></div>
+<div role="status" id="ack"></div>
+</form>
+<div class="end"><button class="primary" id="copy">종목 코드 복사</button><a id="broker" href="https://www.tossinvest.com/" target="_blank" rel="noopener noreferrer">토스증권 열기 ↗</a></div>
+</dialog>
+<dialog id="ticket" aria-labelledby="ticketTitle">
+<div class="line"><h2 id="ticketTitle">매수 후 매도 · 주문안</h2><button id="dismiss">닫기</button></div>
+<p id="target"></p>
+<form id="draft" autocomplete="off">
+<div class="line"><label>수량 (주)<input id="shares" type="text" inputmode="numeric" required maxlength="9"></label>
+<label>만료일 (한국 날짜)<input type="date" id="expiry" required></label></div>
+<div class="line"><label>매수 감시가 겸 지정가<input id="entry" type="text" inputmode="decimal" required maxlength="16"></label>
+<label>매도 감시가 겸 지정가<input id="exitPrice" type="text" inputmode="decimal" required maxlength="16"></label></div>
+<p class="cost" id="cost" role="status">수량과 두 가격, 만료일을 직접 입력하세요.</p>
+<small>매수 체결 후 매도 조건 하나를 감시해요. 손절과 익절을 동시에 걸 수 없고, 미체결 시 주식이 남을 수 있어요. 등록 후에는 맥을 꺼도 자동 취소되지 않아요.</small>
+<p><button class="primary" id="draftCopy" type="submit">주문안 복사</button></p>
+<div id="transfer" hidden><textarea id="ticketText" rows="2" aria-label="주문안 텍스트" readonly></textarea>
+<small id="transferHint"></small></div>
+</form></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const el=(tag,txt,cls='')=>{let n=document.createElement(tag);n.className=cls;n.textContent=txt;return n}
+const when=t=>new Date(t*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
+const pct=x=>x==null?'—':(x>0?'+':'')+x.toFixed(2)+'%'
+const amt=r=>(r.market==='US'?'$':'₩')+r.price.toLocaleString('en-US',{maximumFractionDigits:5})
+const vol=r=>r.multiple==null?'—':r.multiple.toFixed(1)+'배'
+const color=x=>x>0?'up':x<0?'dn':'muted'
+const kind=r=>['상승 포착','상한 도달'].includes(r.event)?'up':'dn'
+let data,filter='all',symbol='',market='',stale=true
+function show(r){
+ const expired=!data.demo&&(stale||Date.now()/1000-r.time>60)
+ $('heading').textContent=r.name+' · '+r.symbol
+ $('content').replaceChildren(el('p',when(r.time)+' 분봉 기준 · '+amt(r),'muted'),
+ el('p','1분 '+pct(r.moves[1])+'　3분 '+pct(r.moves[3])+'　5분 '+pct(r.moves[5])),
+ el('p','거래량 '+vol(r)+' · 호가 차이 '+(r.spread==null?'미확인':r.spread.toFixed(2)+'%')))
+ const limits=data.config.levels[r.market][r.symbol]
+ for(const key of ['low','high'])$(key).value=limits?.[key]??''
+ $('ack').textContent=''
+ let note=r.note||'감시 기준 미충족'
+ if(r.event)note={
+ '상승 포착':'진입 검토 · 거래량이 늘며 가격이 올랐어요. 공시의 원인과 지금 호가를 먼저 확인하세요.',
+ '하락 포착':'위험 확인 · 거래량이 늘며 가격이 내렸어요. 보유 중이면 투자 근거가 유효한지 확인하세요.',
+ '상한 도달':'설정한 상한에 도달했어요. 보유 수량과 현재 가격을 확인하세요.',
+ '하한 도달':'설정한 하한에 도달했어요. 보유 수량과 현재 가격을 확인하세요.'
+ }[r.event]
+ $('content').append(el('p',note))
+ $('content').append(el('p',expired?'이전 기록입니다. 현재 시세를 다시 확인하세요.':data.policy?'가격 알림 하나만으로 주문이 전송되지는 않습니다.':'분봉 마감 시점의 기록입니다. 자동으로 주문하지 않습니다.','small'))
+ symbol=r.symbol
+ market=r.market
+ $('copy').textContent='종목 코드 복사'
+ $('broker').hidden=$('copy').hidden=data.demo
+ if(!$('detail').open)$('detail').showModal()
+}
+async function save(clear){
+ const bounds={}
+ if(!clear)for(const key of ['low','high'])if($(key).value!=='')bounds[key]=$(key).valueAsNumber
+ if((!clear&&!Object.keys(bounds).length)||Object.values(bounds).some(v=>!Number.isFinite(v)||v<=0)||bounds.low>=bounds.high){
+  $('ack').textContent='양수로 입력하세요. 상한은 하한보다 커야 해요.';return
+ }
+ try{
+  const r=await fetch('levels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol,market,bounds})})
+  if(!r.ok)throw Error()
+  if(clear){delete data.config.levels[market][symbol];$('low').value=$('high').value=''}
+  else data.config.levels[market][symbol]=bounds
+  $('ack').textContent=(data.demo?'화면 점검 전용 · ':'')+(clear?'알림을 해제했어요.':'가격 알림을 설정했어요. 주문은 전송되지 않아요.')
+ }catch{$('ack').textContent='설정 실패 · 연결과 관심 종목 수(시장별 최대 20개)를 확인하세요.'}
+}
+$('limits').onsubmit=e=>{e.preventDefault();save(false)}
+$('clear').onclick=()=>save(true)
+$('close').onclick=()=>$('detail').close()
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(symbol);$('copy').textContent='복사 완료'}catch{$('copy').textContent=symbol}}
+function table(){
+ const a=stale?[]:data.rows.filter(r=>filter==='all'||r[filter])
+ $('count').textContent=a.length
+ $('rows').replaceChildren()
+ if(!a.length){
+  const tr=el('tr',''),td=el('td',stale?'최신 시세를 기다리고 있어요.':'표시할 종목이 없어요.','none')
+  td.colSpan=6;tr.append(td);$('rows').append(tr);return
+ }
+ for(const r of a){
+  let tr=el('tr',''),name=el('td',''),btn=el('button',r.name)
+  btn.onclick=()=>show(r)
+  name.append(btn,el('small',(r.pinned?'★ ':'')+r.symbol+(r.note?' · '+r.note:'')))
+  tr.append(name,el('td',amt(r)))
+  for(const n of [1,3,5])tr.append(el('td',pct(r.moves[n]),color(r.moves[n])))
+  tr.append(el('td',vol(r)));$('rows').append(tr)
+ }
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ filter=b.dataset.mode
+ document.querySelectorAll('nav button').forEach(n=>n.setAttribute('aria-pressed',n===b))
+ if(data)table()
+})
+function policyView(s){
+ const p=s.policy
+ $('policy').hidden=!p
+ if(!p)return
+ const fmt=n=>n.toLocaleString('ko-KR')+'원'
+ $('role').textContent='읽기 전용 화면'
+ $('navlabel').textContent='규칙 실행'
+ $('liveLabel').className=s.demo?'tag test':'tag liveicon'
+ $('liveLabel').textContent=s.demo?'화면 예시 · 거래 없음':'실계좌 자동 등록 활성'
+ $('available').textContent=fmt(p.cap-p.used)
+ $('used').textContent=fmt(p.cap)+' 중 '+fmt(p.used)+' 사용'
+ $('meter').max=p.cap;$('meter').value=p.used
+ $('numOrders').textContent=p.n+' / '+p.count+'쌍'
+ $('marketList').textContent=p.markets+' · 동시 한 종목'
+ $('ends').textContent=p.end
+ $('runStatus').textContent=p.note
+ $('currentPair').textContent=p.active||'진행 중인 주문 없음'
+ $('policyMeta').textContent='Stop.command로 신규 등록을 멈출 수 있어요. 등록된 조건과 이미 발동된 주문은 토스에서 각각 확인하고 취소하세요.'
+ $('findKR').hidden=$('findUS').hidden=$('limits').hidden=true
+ document.querySelector('footer').textContent='이 화면은 주문을 변경하지 않습니다. 표시된 한도는 체결 손익이나 계좌 잔액이 아닙니다.'
+ document.querySelector('.legend').textContent='종목명을 누르면 가격과 호가를 확인할 수 있어요. 매수·매도 체결은 토스에서 확인하세요.'
+}
+function render(s){
+ data=s
+ $('quotes').hidden=s.researchOnly
+ $('navlabel').textContent=s.researchOnly?'기업 조사 전용':s.research?'기업 조사와 시세 감시':'시세 감시 전용'
+ policyView(s)
+ researchView(s)
+ stale=!s.demo&&(!s.time||Date.now()/1000-s.time>60*s.config.scan_minutes+30)
+ $('mode').textContent=s.demo?'화면 점검':stale?'데이터 대기':s.config.scan_minutes+'분 주기'
+ $('mode').className=s.demo?'tag test':'tag'
+ if(s.researchOnly){$('mode').textContent='토스 미연결';$('mode').className='tag'}
+ $('notice').hidden=!s.demo
+ $('last').textContent=s.time?'마지막 확인　'+when(s.time)+' KST':'첫 점검 중'
+ $('stats').replaceChildren()
+ const issues=[]
+ for(const [m,d] of Object.entries(s.markets)){
+  const block=el('div','','card'),top=el('div','','line')
+  top.append(el('strong',m==='US'?'미국 시장':'국내 시장'),el('span',stale?'갱신 대기':d.state,'tag'+(d.warning?' test':'')))
+  block.append(top,el('p','최신 시세 '+(d.fresh||0).toLocaleString()+' / '+(d.total||0).toLocaleString()+'개　·　분봉 '+(d.checked||0)+'개　·　제외 '+(d.skipped||0)+'개','small'))
+  $('stats').append(block)
+  if(d.warning)issues.push(m+' '+d.warning)
+ }
+ if(stale&&s.time)issues.push('갱신이 늦어져 이전 종목은 숨겼어요.')
+ $('warn').textContent=issues.join(' · ');$('warn').hidden=!issues.length
+ table()
+ $('events').replaceChildren()
+ if(!s.history.length)$('events').append(el('div','새로운 알림이 없어요.','none'))
+ for(const r of s.history){
+  const block=el('div','','signal'),top=el('div','','line'),btn=el('button','상세 보기')
+  top.append(el('b',r.name+' · '+r.event,kind(r)),el('small',when(r.time)))
+  btn.onclick=()=>show(r)
+  block.append(top,el('p',amt(r)+'　·　거래량 '+vol(r),'muted'),
+     el('div','1분 '+pct(r.moves[1])+'　3분 '+pct(r.moves[3])+'　5분 '+pct(r.moves[5]),'small'),btn)
+  $('events').append(block)
+ }
+ const c=s.config
+ $('rules').textContent='변동률 절댓값 기준 '+[1,3,5].map(n=>n+'분 '+c.moves_pct[n]+'%').join(' / ')+
+ ' 중 한 가지 이상과 거래량 '+c.volume_multiple+'배 이상을 함께 확인해요. 호가 차이 상한은 '+c.max_spread_pct+'%예요. 개인 가격 알림은 거래량 배수와 별도로 적용해요.'
+}
+
+let selected='',draftTarget=null
+const idFor=item=>item.market+'-'+item.time+'-'+item.symbol
+const kstDate=ms=>new Date(ms+32400000).toISOString().slice(0,10)
+const isRecent=x=>Date.now()/1000-x.time<86400&&Date.now()/1000>=x.time
+function researchView(s){
+ const a=s.research
+ $('research').hidden=!a
+ if(!a)return
+ $('journal').replaceChildren()
+ for(const item of a.items){
+  const option=el('option',when(item.time)+' · '+(item.symbol||item.market))
+  option.value=idFor(item)
+  $('journal').append(option)
+ }
+ if(a.items.some(i=>idFor(i)===selected))$('journal').value=selected
+ else selected=''
+ $('journal').hidden=a.items.length<2
+ $('allowance').textContent=s.demo?'화면 점검 · 예시 결과':a.day+' KST　한국 '+a.counts.KR+'/'+a.limit+'　미국 '+a.counts.US+'/'+a.limit+'　·　조사 시도 횟수'
+ for(const m of ['KR','US']){
+  const button=$('find'+m)
+  const used=a.items.some(i=>i.market===m&&i.job==='시장 조사'&&kstDate(i.time*1000)===a.day)
+  const tried=a.attempts?.includes(m)
+  button.disabled=Boolean(a.active)||used||tried||a.counts[m]>=a.limit
+  button.textContent=(m==='KR'?'한국':'미국')+(used?' 조사 완료':tried?' 조사 1회 사용':' 조사')
+ }
+ $('progress').hidden=!a.active&&!a.message
+ $('progress').textContent=a.active||a.message
+ $('guard').textContent=s.demo?'인터넷이나 계좌에 연결하지 않은 가상 화면이에요.':'AI 요약에는 오류가 있을 수 있어요. 공시와 기사 원문을 직접 확인하세요. 조사 1회마다 Codex 사용량이 차감돼요.'
+ showBrief()
+}
+function showBrief(){
+ const box=$('brief'),a=data.research
+ const item=a.items.find(y=>idFor(y)===$('journal').value)||a.items[0]
+ box.replaceChildren();$('prepare').hidden=true
+ if(!item){
+  box.append(el('h3',data.policy?'정규장 시세를 확인한 뒤 자동으로 조사해요.':'먼저 조사할 시장을 선택하세요.'),
+   el('p','공시와 기사를 찾아 기업 가치, 향후 두 달의 일정, 하락 위험을 함께 검토해요. 근거가 부족하면 보류해요.','lead'),
+   el('p',data.researchOnly?'기업 조사 전용 모드에서는 토스 키가 필요하지 않아요.':'장중에는 첫 시세 확인 후 시장 조사 1회와 새 신호 조사 최대 2회를 시장별로 진행해요.','small'))
+  return
+ }
+ const top=el('div','','line'),group=el('div','','end')
+ group.append(el('h3',item.name||'선정한 기업이 없어요'),el('small',item.market+'  '+item.symbol),
+ el('span',item.result==='검토'?'추가 검토':'보류',item.result==='검토'?'tag':'tag test'))
+ top.append(group,el('small',item.job+'　'+when(item.time)+' KST'+(isRecent(item)?'':' · 지난 기록')))
+ box.append(top)
+ if(item.price_text)box.append(el('p',item.price_text,'small'))
+ box.append(el('p',item.finding,'lead'))
+ const cols=el('div','','columns')
+ for(const [title,text] of [['가격과 실적',item.valuation],['다음 사건 · '+item.timing,(item.event_date?item.event_date+'  ':'')+item.catalyst],['위험과 철회 조건',item.risk]]){
+  const d=el('div','');d.append(el('h4',title),el('p',text||'자료 부족'));cols.append(d)
+ }
+ box.append(cols)
+ if(item.note)box.append(el('p',item.note,'small'))
+ const refs=el('div','');refs.id='refs'
+ for(const src of item.sources){
+  const link=el('a',src.kind+' · '+src.date+'　'+src.title+' ↗')
+  link.href=src.url;link.target='_blank';link.rel='noopener noreferrer';refs.append(link)
+ }
+ if(item.sources.length)box.append(refs)
+ $('prepare').hidden=Boolean(data.policy)||!data.demo&&(item.result!=='검토'||!isRecent(item))
+ $('prepare').textContent=data.demo?'주문안 화면 점검':'이 종목으로 주문안 작성'
+ $('prepare').onclick=()=>openDraft(item)
+}
+$('journal').onchange=()=>{selected=$('journal').value;showBrief()}
+async function ask(m){
+ if(data.demo){$('progress').hidden=false;$('progress').textContent='화면 점검에서는 실제 조사 요청을 보내지 않아요.';return}
+ if(!confirm((m==='KR'?'한국':'미국')+' 시장을 조사할까요? 오늘 이 시장의 정기 조사 1회와 Codex 사용량을 씁니다.'))return
+ $('findKR').disabled=$('findUS').disabled=true
+ try{
+  const r=await fetch('research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({market:m})})
+  if(!r.ok)throw Error()
+  selected=''
+  $('progress').hidden=false;$('progress').textContent='시장 조사 요청을 보냈어요.'
+ }catch{
+  researchView(data);$('progress').hidden=false
+  $('progress').textContent='조사를 시작하지 못했어요. 오늘의 요청 횟수와 진행 상황을 확인하세요.'
+ }
+}
+$('findKR').onclick=()=>ask('KR')
+$('findUS').onclick=()=>ask('US')
+$('dismiss').onclick=()=>$('ticket').close()
+function openDraft(item){
+ if(!data.demo&&(!isRecent(item)||item.result!=='검토'))return
+ draftTarget=item
+ $('draft').reset();$('transfer').hidden=true;$('ticketText').value=''
+ $('expiry').min=kstDate(Date.now())
+ $('target').textContent=item.name+' · '+item.symbol+'　'+(item.market==='KR'?'원 · KRX 정규장':'달러 · 시간외 발동 가능')
+ $('cost').className='cost'
+ $('cost').textContent='수량과 두 가격, 만료일을 직접 입력하세요.'
+ $('draftCopy').disabled=true
+ $('draftCopy').textContent=data.demo?'예시에서는 복사할 수 없어요':'주문안 복사'
+ $('ticket').showModal()
+}
+function preview(){
+ $('transfer').hidden=true;$('ticketText').value=''
+ const qty=$('shares').value,buy=$('entry').value,sell=$('exitPrice').value,exp=$('expiry').value
+ const kr=draftTarget.market==='KR',sum=Number(qty)*Number(buy)
+ let valid=/^[1-9][0-9]{0,8}$/.test(qty)&&[buy,sell].every(p=>(kr?/^[0-9]+$/:/^[0-9]+(?:\.[0-9]{1,4})?$/).test(p)&&Number(p)>0)
+ valid=valid&&Number(sell)!==Number(buy)&&exp>=kstDate(Date.now())&&exp<=kstDate(Date.now()+366*86400000)
+ const tooBig=kr&&sum>500000
+ $('draftCopy').disabled=!valid||tooBig||data.demo
+ $('cost').className=tooBig?'cost error':'cost'
+ $('cost').textContent=tooBig?'매수 원금이 50만 원을 초과합니다.':!valid?'수량, 서로 다른 두 가격과 만료일을 확인하세요.':
+  '수수료 전 매수대금 '+(kr?'₩':'$')+sum.toLocaleString('en-US',{maximumFractionDigits:4})+' · '+(Number(sell)<Number(buy)?'매도 가격이 매수 가격보다 낮아요. ':'')+'호가 단위와 비용 한도는 Pair.command에서 확인해요.'
+ return !$('draftCopy').disabled
+}
+$('draft').oninput=preview
+$('draft').onsubmit=async event=>{
+ event.preventDefault()
+ if(!preview()||data.demo||!isRecent(draftTarget))return
+ const str=['MW1',Math.floor(Date.now()/1000),draftTarget.market,draftTarget.symbol,$('shares').value,$('entry').value,$('exitPrice').value,$('expiry').value].join(' ')
+ $('ticketText').value=str;$('transfer').hidden=false
+ let done=false
+ try{await navigator.clipboard.writeText(str);done=true}catch{}
+ $('transferHint').textContent=(done?'복사했어요. ':'위 문구를 복사하세요. ')+'시세 감시를 종료한 뒤 10분 안에 Pair.command 첫 입력란에 붙여넣으세요. 실제 등록 전 최종 확인이 필요해요.'
+}
+
+async function tick(){
+ try{
+  const res=await fetch('state',{cache:'no-store',signal:AbortSignal.timeout(5000)})
+  if(!res.ok)throw Error()
+  const s=await res.json()
+  const old=!s.demo&&(!s.time||Date.now()/1000-s.time>60*s.config.scan_minutes+30)
+  if(!data||data.time!==s.time||JSON.stringify(data.policy)!==JSON.stringify(s.policy)||JSON.stringify(data.research)!==JSON.stringify(s.research)||(!s.researchOnly&&old!==stale)||$('mode').textContent==='연결 끊김')render(s)
+ }catch{
+  $('prepare').hidden=true;$('findKR').disabled=$('findUS').disabled=true
+  stale=true;$('mode').textContent='연결 끊김';$('warn').hidden=false
+  $('warn').textContent='감시 프로그램과 연결이 끊겼어요. 표시된 기록을 현재 시세로 사용하지 마세요.'
+  $('stats').replaceChildren()
+  if(data?.policy){$('liveLabel').textContent='상태 확인 불가';$('runStatus').textContent='연결 끊김 · 마지막 기록';$('policyMeta').textContent='프로그램 동작 여부는 맥 터미널에서, 실제 등록과 체결은 토스에서 확인하세요.'}
+  if(data)table()
+ }
+ setTimeout(tick,3000)
+}
+tick()
+</script></body></html>
