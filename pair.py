@@ -23,9 +23,13 @@ ROOT = Path.home() / "Library" / "Application Support" / "MinuteWatch"
 CAP = D("500000")
 HOST = "openapi.tossinvest.com"
 READ_ONLY = {"accounts", "stocks", "prices", "exchange-rate", "commissions",
-             "buying-power", "holdings", "orders", "conditional-orders"}
+             "buying-power", "sellable-quantity", "holdings", "orders", "conditional-orders"}
 US = {"NYSE","NASDAQ","AMEX"}
 KR = {"KOSPI","KOSDAQ"}
+
+
+class TemporaryRead(Exception):
+    """A failed read. Never raised to retry submissions."""
 
 
 class Stop(Exception):
@@ -74,7 +78,7 @@ class Ticket:
     def unit(self):
         return "KRW" if self.market=="KR" else "USD"
 
-    def check(self):
+    def check(self,*,limit=CAP):
         require(self.market in ("KR","US"),"시장은 KR 또는 US로 입력하세요.")
         form=r"[0-9A-Z]{6}" if self.market=="KR" else r"[A-Z][A-Z0-9.-]{0,18}"
         require(re.fullmatch(form,self.symbol),"종목 코드 형식을 확인하세요.")
@@ -89,10 +93,10 @@ class Ticket:
             require(px.is_finite() and px>0 and px%tick(px,self.market)==0,"지정가의 호가 단위를 확인하세요.")
         require(self.sell!=self.buy,"두 가격이 같습니다. 의도한 가격을 확인하세요.")
         if self.market=="KR":
-            require(self.qty*self.buy<=CAP,"매수 원금이 50만 원을 초과합니다.")
+            require(self.qty*self.buy<=limit,"매수 원금이 가용 한도를 초과합니다.")
 
-    def payload(self,ref):
-        self.check()
+    def payload(self,ref,*,limit=CAP):
+        self.check(limit=limit)
         def leg(side,px):
             s=format(px.normalize(),'f')
             return dict(orderSide=side,triggerPrice=s,orderPrice=s)
@@ -116,6 +120,11 @@ class Broker:
         try:
             conn.request(verb,path,body,headers)
             r=conn.getresponse()
+            if verb=="DELETE":
+                require(r.status==204 and not r.read(),"조건 취소 응답 확인 불가")
+                return None
+            if verb=="GET" and r.status in (408,429,500,502,503,504):
+                raise TemporaryRead("조회 일시 중단")
             require(r.status==200,f"토스 API 응답 HTTP {r.status}. 인증·허용 IP·이용 조건을 확인하세요.")
             return json.loads(r.read())
         finally:
@@ -138,7 +147,7 @@ class Broker:
 
     def register(self,ticket,seq,ref):
         require(not self.used,"이미 한 번 전송을 시도했습니다.")
-        body=json.dumps(ticket.payload(ref),separators=(',',':')).encode()
+        body=json.dumps(ticket.payload(ref,limit=getattr(self,"ceiling",CAP)),separators=(',',':')).encode()
         self.used=True
         headers=self._headers(seq)
         headers['Content-Type']='application/json'
@@ -179,17 +188,17 @@ def estimate_cost(t,rate,fx):
     return fee_amt,estimate
 
 
-def budget(api,t,seq):
+def budget(api,t,seq,*,limit=CAP):
     rate,fx,cash=terms(api,t,seq)
     fee_amt,estimate=estimate_cost(t,rate,fx)
-    require(estimate<=CAP,"매수대금과 추정 수수료가 등록 시점 50만 원 한도를 초과합니다.")
+    require(estimate<=limit,"매수대금과 추정 수수료가 가용 한도를 초과합니다.")
     require(cash>=t.qty*t.buy+fee_amt,
             "해당 통화의 현금 매수 여력이 부족합니다. 자동환전은 없습니다.")
     return fee_amt,fx,estimate
 
 
-def verify(api,t,seq):
-    t.check()
+def verify(api,t,seq,*,limit=CAP):
+    t.check(limit=limit)
     stock=only(api.get('stocks',symbols=t.symbol),"종목 조회 실패")
     require(stock['symbol']==t.symbol and stock["market"] in (US if t.market=="US" else KR)
             and stock['currency']==t.unit and stock['securityType'] in ("STOCK","FOREIGN_STOCK")
@@ -201,7 +210,7 @@ def verify(api,t,seq):
     flat(api,seq)
     name=stock["name"]
     require(isinstance(name,str) and name and name.isprintable(),"종목명 확인 불가")
-    return name,budget(api,t,seq)
+    return name,budget(api,t,seq,limit=limit)
 
 
 def flat(api,seq):
@@ -255,7 +264,7 @@ def show_ticket(t):
     print("매도 조건은 하나입니다. 조건 충족은 체결 보장이 아니며, 미체결·만료 후 주식이 남을 수 있습니다.")
 
 
-def commit(api,t,seq,ref,path,*,on_receipt=None):
+def commit(api,t,seq,ref,path,*,on_receipt=None,modification=False):
     # Atomically reserve before the only possible submission. Never resend on timeout.
     path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     try:
@@ -270,7 +279,7 @@ def commit(api,t,seq,ref,path,*,on_receipt=None):
         result=api.register(t,seq,ref)
         receipt=result["conditionalOrderId"]
         require(isinstance(receipt,str) and receipt.strip() and receipt.isprintable()
-                and result.get("clientOrderId")==ref,"등록 응답 확인 불가")
+                and (modification or result.get("clientOrderId")==ref),"등록 응답 확인 불가")
         if on_receipt is not None:
             on_receipt(receipt)
         path.unlink()

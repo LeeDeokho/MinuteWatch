@@ -27,7 +27,7 @@ def report(m='KR',t='',now=None):
     close=dt.datetime.fromtimestamp(now,zone).date()-dt.timedelta(days=1)
     while close.weekday()>4:
         close-=dt.timedelta(days=1)
-    return dict(close_date=str(close),close_price='21500' if m=='KR' else '52.13',
+    return dict(basis='가치 회복',close_date=str(close),close_price='21500' if m=='KR' else '52.13',
         krw_per_unit='1' if m=='KR' else '1350.5',name='가상소재',symbol=t or ('010101' if m=='KR' else 'XYZ'),
         finding='예시 시세',valuation='이익 비교',catalyst='실적 예정',risk='모든 자료는 테스트용',
         event_date=date(now,20),timing='예상',result='검토',sources=[

@@ -243,8 +243,34 @@ def analyse(rows, market, end, start, cfg, levels):
                 spread=None, note="" if base else "거래량 기준 부족")
 
 
+def cap_group(m,price,shares):
+    value=number(price)*number(shares)
+    small,large=(1e12,1e13) if m=='KR' else (2e9,1e10)
+    return 'small' if value<small else 'large' if value>=large else 'medium'
+
+
+def spread_sizes(m,ranked,info,prices,limit):
+    """Round robin among liquid movers in each size band. Unknown sizes only fill vacancies."""
+    groups={key:[] for key in ('small','medium','large')}
+    tags={}
+    for symbol in ranked:
+        try:
+            key=cap_group(m,prices[symbol],info[symbol]['sharesOutstanding'])
+        except (ValueError,KeyError,TypeError,OverflowError):
+            continue
+        tags[symbol]=key
+        groups[key].append(symbol)
+    selected=[]
+    for i in range(limit):
+        for band in groups.values():
+            if i<len(band):
+                selected.append(band[i])
+    return list(dict.fromkeys(selected+ranked))[:limit],tags
+
+
 class Scanner:
     def __init__(self,feed,config,clock=time.time,markets=None):
+        self.pool_data={}
         self.markets=tuple(EXCHANGES) if markets is None else tuple(markets)
         self.api, self.cfg, self.clock = feed,config,clock
         self.catalog = {}
@@ -323,7 +349,9 @@ class Scanner:
                     report["warning"]=str(err)
             ranked=[s for i in range(50) for group in tops if i<len(group) for s in [group[i]]]
         ranked=list(dict.fromkeys(ranked+list(prices)))
-        return pinned+[s for s in ranked if s not in pinned][:cfg['auto_candidates']]
+        movers=[s for s in ranked if s not in pinned][:180]
+        self.pool_data[market]=(movers,prices,pinned)
+        return pinned+movers
 
     def inspect(self,market,symbol,end,start):
         page=self.api.get("candles",symbol=symbol,interval="1m",count=18,adjusted="false")
@@ -366,13 +394,22 @@ class Scanner:
                 if not selected:
                     raise FeedError("신선한 가격 없음")
                 info=self.api.get("stocks",symbols=','.join(selected))
-                allowed={x['symbol']:x['name'] for x in info if check_info(x,market)}
+                details={x['symbol']:x for x in info if check_info(x,market)}
+                tags={}
+                if self.cfg['auto_candidates']:
+                    movers,prices,pinned=self.pool_data.pop(market)
+                    shortlist,tags=spread_sizes(market,[s for s in movers if s in details],
+                                                 details,prices,self.cfg['auto_candidates'])
+                    selected=pinned+shortlist
+                allowed={s:details[s]['name'] for s in selected if s in details}
                 rep['skipped']=sum(s not in allowed for s in selected)
+                rep['sizes']={key:sum(tags.get(s)==key for s in selected) for key in ('large','medium','small')}
                 jobs=[self.pool.submit(self.inspect,market,s,end,start) for s in selected if s in allowed]
                 for job in jobs:
                     try:
                         row=job.result()
                         row['name']=allowed[row['symbol']]
+                        row['size']=tags.get(row['symbol'],'')
                         rows.append(row)
                         rep['checked']+=1
                     except FeedError as err:

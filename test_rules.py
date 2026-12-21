@@ -120,12 +120,16 @@ class RuleTests(unittest.TestCase):
     def detail(self,kind,identifier,seq):
         t,_=self.run1.active
         if kind=='orders':
-            return dict(orderId=identifier,side=identifier,orderType='LIMIT',symbol=t.symbol,
-                quantity=str(t.qty),price=str(t.buy if identifier=='BUY' else t.sell),
-                currency=t.unit,status=self.fill,execution=dict(filledQuantity=str(t.qty)))
+            side=identifier.split('_')[0]
+            price=t.buy if side=='BUY' else t.sell
+            return dict(orderId=identifier,side=side,orderType='LIMIT',symbol=t.symbol,
+                quantity=str(t.qty),price=str(price),currency=t.unit,status=self.fill if side=='SELL' else 'FILLED',
+                execution=dict(filledQuantity=str(t.qty),filledAmount=str(t.qty*price),
+                               commission='100' if t.market=='KR' else '0.01',
+                               tax='200' if t.market=='KR' and side=='SELL' else '0'))
         def leg(side,price):
             return dict(orderSide=side,triggerPrice=str(price),orderPrice=str(price),
-                        type='STOP',status='COMPLETED',triggeredOrderId=side)
+                        type='STOP',status='COMPLETED',triggeredOrderId=side+'_'+t.symbol)
         return dict(conditionalOrderId=identifier,market=t.market,symbol=t.symbol,quantity=str(t.qty),
              orderType='LIMIT',type='OTO',status=self.state,expireDate=str(t.expiry),
              first=leg('BUY',t.buy),second=leg('SELL',t.sell))
@@ -138,7 +142,7 @@ class RuleTests(unittest.TestCase):
             with self.assertRaises(pair.Stop):
                 replace(self.plan,**vals)
 
-    def test_one_approval_then_two_pairs_bounded(self):
+    def test_one_approval_then_three_pairs_bounded(self):
         def yes(prompt):
             return re.search(r'LIVE 0001 500000 [A-F0-9]{6}',prompt).group()
         ask=Mock(side_effect=yes)
@@ -155,18 +159,18 @@ class RuleTests(unittest.TestCase):
             self.assertEqual(self.run1.used,198198)
             self.run1.reconcile()
             self.assertIsNone(self.run1.active)
-            self.assertEqual(self.run1.used,198198)
+            self.assertEqual(self.run1.used,0)
+            self.assertEqual(self.run1.balance,509600)
             for symbol in ['001235','001236']:
                 self.feed.symbol=symbol
                 self.reader.overrides['stocks']=[dict(self.reader.get('stocks')[0],symbol=symbol)]
                 self.run1.evaluate(self.feed.quote_report())
                 self.run1.reconcile()
-            self.assertEqual(self.orders[-1]['quantity'],'10')
-            self.assertEqual(self.run1.used,495495)
-            self.assertLessEqual(self.run1.used,self.plan.cap)
-            self.feed.symbol='001237'
-            with self.assertRaises(rules.Skip):
-                self.run1.evaluate(self.feed.quote_report())
+            self.assertEqual(self.orders[-1]['quantity'],'20')
+            self.assertEqual(self.run1.used,0)
+            self.assertEqual(self.run1.balance,528800)
+            self.assertGreater(self.run1.turnover,self.plan.cap)
+            self.assertEqual(self.run1.limit,self.plan.per_order)
         self.assertEqual(ask.call_count,1)
         self.assertEqual(len(self.orders),3)
         self.assertNotIn('fake-token',self.log.path.read_text())
@@ -368,8 +372,12 @@ class RuleTests(unittest.TestCase):
             auto.cycle(*args)
             desk.scan.assert_not_called()
             desk.blocked=True
-            with self.assertRaises(pair.Stop):
-                auto.cycle(*args)
+            scanner.scan.return_value[0]['KR']['warning']=''
+            args[3].put(self.item)
+            self.assertTrue(auto.cycle(*args))
+            desk.recover.assert_called_once()
+            desk.scan.assert_not_called()
+            self.assertEqual(args[3].qsize(),1)
         self.assertFalse(self.orders)
 
     def test_conflicting_response_never_retries(self):

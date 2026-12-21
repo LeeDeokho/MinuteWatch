@@ -108,6 +108,12 @@ button:focus-visible, select:focus-visible{outline:3px solid #02846d;outline-off
 #policy .notice{font-size:13px;color:#924023}
 #policyMeta{overflow-wrap:anywhere}
 @media(max-width:640px){#policy{padding:15px}#policy .counters{grid-template-columns:1fr 1fr;gap:11px}#policy .counters>div:first-child{grid-column:1/-1}#policy strong{font-size:19px}#policy .counters>div{padding-left:10px}#policy .line h1{font-size:19px}}
+#performance{display:flex;flex-wrap:wrap;column-gap:34px;row-gap:10px;padding:14px 0;border-top:1px solid var(--line)}
+#performance>div{display:flex;align-items:baseline;gap:8px}
+#performance b{font-size:16px;color:#153054}
+#performance .up{color:var(--up)}#performance .dn{color:var(--dn)}
+#riskNote{background:#fff2dc;padding:10px 14px;border-radius:8px;margin:10px 0;overflow-wrap:anywhere}
+@media(max-width:640px){#performance{display:grid;grid-template-columns:1fr 1fr;gap:12px}#performance>div{flex-direction:column;gap:2px}}
 </style>
 </head><body>
 <header><div>
@@ -120,11 +126,13 @@ button:focus-visible, select:focus-visible{outline:3px solid #02846d;outline-off
 <section id="policy" class="card" hidden>
 <div class="line"><h1>승인한 매매 규칙</h1><span class="tag" id="liveLabel"></span></div>
 <div class="counters">
-<div><small>남은 매수 한도 · 추정 비용 기준</small><strong id="available"></strong><small id="used"></small><progress id="meter" aria-label="누적 사용 비율"></progress></div>
+<div><small>운용 기준액 · 실현 손익 반영</small><strong id="available"></strong><small id="used"></small><progress id="meter" aria-label="주문 예약 비율"></progress></div>
 <div><small>등록한 매수·매도 쌍</small><strong id="numOrders"></strong><small id="marketList"></small></div>
-<div><small>승인 종료일 · 한국 시간</small><strong id="ends"></strong><small>매도금 재사용 없음</small></div>
+<div><small>승인 종료일 · 한국 시간</small><strong id="ends"></strong><small>매도 원금과 순이익 재사용</small></div>
 </div>
+<div id="performance"></div>
 <div class="callout" role="status"><b id="runStatus"></b><span id="currentPair"></span></div>
+<p id="riskNote" class="notice" hidden></p>
 <p id="policyMeta" class="notice"></p>
 </section>
 <section class="card" id="research" hidden>
@@ -245,7 +253,7 @@ function table(){
  for(const r of a){
   let tr=el('tr',''),name=el('td',''),btn=el('button',r.name)
   btn.onclick=()=>show(r)
-  name.append(btn,el('small',(r.pinned?'★ ':'')+r.symbol+(r.note?' · '+r.note:'')))
+  name.append(btn,el('small',(r.pinned?'★ ':'')+r.symbol+(r.size?' · '+({small:'소형',medium:'중형',large:'대형'}[r.size]):'')+(r.note?' · '+r.note:'')))
   tr.append(name,el('td',amt(r)))
   for(const n of [1,3,5])tr.append(el('td',pct(r.moves[n]),color(r.moves[n])))
   tr.append(el('td',vol(r)));$('rows').append(tr)
@@ -265,9 +273,19 @@ function policyView(s){
  $('navlabel').textContent='규칙 실행'
  $('liveLabel').className=s.demo?'tag test':'tag liveicon'
  $('liveLabel').textContent=s.demo?'화면 예시 · 거래 없음':'실계좌 자동 등록 활성'
- $('available').textContent=fmt(p.cap-p.used)
- $('used').textContent=fmt(p.cap)+' 중 '+fmt(p.used)+' 사용'
- $('meter').max=p.cap;$('meter').value=p.used
+ const net=p.pnl||0,balance=p.balance??p.cap
+ $('available').textContent=fmt(balance)
+ $('used').textContent='시작 '+fmt(p.cap)+' · 주문 예약 '+fmt(p.used)
+ $('meter').max=Math.max(1,balance);$('meter').value=p.used
+ const pnl=(net>0?'+':'')+fmt(net)+' ('+(net>0?'+':'')+(100*net/p.cap).toFixed(2)+'%)'
+ $('performance').replaceChildren()
+ for(const [label,value,style] of [['실현 순손익',pnl,color(net)],['다음 종목 한도',p.active?'체결 대기':fmt(p.limit??balance-p.used)],['완료 거래',(p.closed||0)+'건'],['이익 거래',(p.wins||0)+'건']]){
+  const cell=el('div','')
+  cell.append(el('small',label),el('b',value,style||''))
+  $('performance').append(cell)
+ }
+ $('riskNote').hidden=!p.risk
+ $('riskNote').textContent=p.risk||''
  $('numOrders').textContent=p.n+' / '+p.count+'쌍'
  $('marketList').textContent=p.markets+' · 동시 한 종목'
  $('ends').textContent=p.end
@@ -275,7 +293,7 @@ function policyView(s){
  $('currentPair').textContent=p.active||'진행 중인 주문 없음'
  $('policyMeta').textContent='Stop.command로 신규 등록을 멈출 수 있어요. 등록된 조건과 이미 발동된 주문은 토스에서 각각 확인하고 취소하세요.'
  $('findKR').hidden=$('findUS').hidden=$('limits').hidden=true
- document.querySelector('footer').textContent='이 화면은 주문을 변경하지 않습니다. 표시된 한도는 체결 손익이나 계좌 잔액이 아닙니다.'
+ document.querySelector('footer').textContent='이 화면은 주문을 변경하지 않습니다. 미실현 손익과 환전 손익을 제외한 기준액입니다. 실제 잔고는 토스에서 확인하세요.'
  document.querySelector('.legend').textContent='종목명을 누르면 가격과 호가를 확인할 수 있어요. 매수·매도 체결은 토스에서 확인하세요.'
 }
 function render(s){
@@ -296,6 +314,7 @@ function render(s){
   const block=el('div','','card'),top=el('div','','line')
   top.append(el('strong',m==='US'?'미국 시장':'국내 시장'),el('span',stale?'갱신 대기':d.state,'tag'+(d.warning?' test':'')))
   block.append(top,el('p','최신 시세 '+(d.fresh||0).toLocaleString()+' / '+(d.total||0).toLocaleString()+'개　·　분봉 '+(d.checked||0)+'개　·　제외 '+(d.skipped||0)+'개','small'))
+  if(d.sizes)block.append(el('p','시총별 분봉 후보　대형 '+d.sizes.large+'　중형 '+d.sizes.medium+'　소형 '+d.sizes.small,'small'))
   $('stats').append(block)
   if(d.warning)issues.push(m+' '+d.warning)
  }
@@ -354,13 +373,13 @@ function showBrief(){
  if(!item){
   box.append(el('h3',data.policy?'정규장 시세를 확인한 뒤 자동으로 조사해요.':'먼저 조사할 시장을 선택하세요.'),
    el('p','공시와 기사를 찾아 기업 가치, 향후 두 달의 일정, 하락 위험을 함께 검토해요. 근거가 부족하면 보류해요.','lead'),
-   el('p',data.researchOnly?'기업 조사 전용 모드에서는 토스 키가 필요하지 않아요.':'장중에는 첫 시세 확인 후 시장 조사 1회와 새 신호 조사 최대 2회를 시장별로 진행해요.','small'))
+   el('p',data.policy?'장중에 승인한 횟수 안에서 기업 조사와 보유 종목 위험 점검을 진행해요.':data.researchOnly?'기업 조사 전용 모드에서는 토스 키가 필요하지 않아요.':'장중에는 첫 시세 확인 후 시장 조사 1회와 새 신호 조사 최대 2회를 시장별로 진행해요.','small'))
   return
  }
  const top=el('div','','line'),group=el('div','','end')
  group.append(el('h3',item.name||'선정한 기업이 없어요'),el('small',item.market+'  '+item.symbol),
  el('span',item.result==='검토'?'추가 검토':'보류',item.result==='검토'?'tag':'tag test'))
- top.append(group,el('small',item.job+'　'+when(item.time)+' KST'+(isRecent(item)?'':' · 지난 기록')))
+ top.append(group,el('small',item.job+(item.basis?' · '+item.basis:'')+'　'+when(item.time)+' KST'+(isRecent(item)?'':' · 지난 기록')))
  box.append(top)
  if(item.price_text)box.append(el('p',item.price_text,'small'))
  box.append(el('p',item.finding,'lead'))
