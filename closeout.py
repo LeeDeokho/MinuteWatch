@@ -63,7 +63,7 @@ def sell_price(run,t):
     return bid,stamp
 
 
-def attempt(run,state):
+def attempt(run,state,view):
     """Return True only if the exit was registered. A lost response blocks all further writes."""
     t,key=run.active
     g=run.grant
@@ -73,8 +73,10 @@ def attempt(run,state):
     if not end or not end-900<=run.clock()<end-180:
         return False
     api=run.reader
-    ownership(api,g.seq,t,key)
+    ownership(view,g.seq,t,key)
     price,stamp=sell_price(run,t)
+    if run.ledger:
+        view.audit(key,watched=True)
     require(isinstance(key,str) and re.fullmatch('[a-zA-Z0-9_-]{1,300}',key),'마감 대상 ID 오류')
     oid=secrets.token_hex(16)
     def barrier():
@@ -90,8 +92,10 @@ def attempt(run,state):
     try:
         run.log('closing',identifier=key,buy_id=state.buy.ref,request=oid)
         api.cancel_watched(g.seq,key,barrier)
-        ownership(api,g.seq,t,None)
+        ownership(view,g.seq,t,None)
         current,stamp=sell_price(run,t)
+        if run.ledger:
+            view.audit(None)
         # Limit slippage between the two fresh best bid snapshots.
         require(current>=price*D('.997'),'취소 중 가격 급변 · 토스 보유 상태 확인')
         response=api.sell_day(g.seq,t,current,oid,barrier)

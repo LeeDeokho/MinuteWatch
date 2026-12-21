@@ -33,6 +33,7 @@ settings.local.json
 *.jsonl
 runs/
 pending.txt
+shared-state.txt
 pair.lock
 HALT
 halt-*

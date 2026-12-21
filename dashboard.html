@@ -106,6 +106,7 @@ button:focus-visible, select:focus-visible{outline:3px solid #02846d;outline-off
 #policy .liveicon{background:#fff1ef;color:#a92f18}
 #policy .test{background:#ffefd0;color:#824407}
 #policy .notice{font-size:13px;color:#924023}
+#policy #sharedLedger{padding:10px 14px;color:#14594a;background:#e7f4f1;border-radius:8px;margin:10px 0;line-height:1.6;overflow-wrap:anywhere}
 #policyMeta{overflow-wrap:anywhere}
 @media(max-width:640px){#policy{padding:15px}#policy .counters{grid-template-columns:1fr 1fr;gap:11px}#policy .counters>div:first-child{grid-column:1/-1}#policy strong{font-size:19px}#policy .counters>div{padding-left:10px}#policy .line h1{font-size:19px}}
 #performance{display:flex;flex-wrap:wrap;column-gap:34px;row-gap:10px;padding:14px 0;border-top:1px solid var(--line)}
@@ -132,6 +133,7 @@ button:focus-visible, select:focus-visible{outline:3px solid #02846d;outline-off
 </div>
 <div id="performance"></div>
 <div class="callout" role="status"><b id="runStatus"></b><span id="currentPair"></span></div>
+<p id="sharedLedger" class="notice" hidden></p>
 <p id="riskNote" class="notice" hidden></p>
 <p id="policyMeta" class="notice"></p>
 </section>
@@ -284,6 +286,9 @@ function policyView(s){
   cell.append(el('small',label),el('b',value,style||''))
   $('performance').append(cell)
  }
+ const fund=p.shared
+ $('sharedLedger').hidden=!fund
+ $('sharedLedger').textContent=fund?'기존 계좌 · 보호 '+fund.protected+'종목 · 전용 장부 '+fmt(Number(fund.krw))+' / '+Number(fund.usd).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'달러 (진행 주문 예약 전)':''
  $('riskNote').hidden=!p.risk
  $('riskNote').textContent=p.risk||''
  $('numOrders').textContent=p.n+' / '+p.count+'쌍'
@@ -291,7 +296,7 @@ function policyView(s){
  $('ends').textContent=p.end
  $('runStatus').textContent=p.note
  $('currentPair').textContent=p.active||'진행 중인 주문 없음'
- $('policyMeta').textContent='Stop.command로 신규 등록을 멈출 수 있어요. 등록된 조건과 이미 발동된 주문은 토스에서 각각 확인하고 취소하세요.'
+ $('policyMeta').textContent=(fund?'진행 중인 종목은 직접 거래하지 마세요. ':'')+'Stop.command로 신규 등록을 멈출 수 있어요. 등록된 조건과 이미 발동된 주문은 토스에서 각각 확인하고 취소하세요.'
  $('findKR').hidden=$('findUS').hidden=$('limits').hidden=true
  document.querySelector('footer').textContent='이 화면은 주문을 변경하지 않습니다. 미실현 손익과 환전 손익을 제외한 기준액입니다. 실제 잔고는 토스에서 확인하세요.'
  document.querySelector('.legend').textContent='종목명을 누르면 가격과 호가를 확인할 수 있어요. 매수·매도 체결은 토스에서 확인하세요.'

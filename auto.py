@@ -19,6 +19,7 @@ import market
 import pair
 import research
 import rules
+import shared
 import watch
 from pair import KST, ROOT, Stop, require
 
@@ -50,6 +51,8 @@ def tell(text):
 def cycle(run,board,scanner,reports,now):
     run.guard()
     run.feed.deadline=time.monotonic()+25
+    if run.ledger:
+        run.refresh()
     was_open=bool(run.active)
     if was_open:
         run.reconcile()
@@ -116,7 +119,8 @@ def cycle(run,board,scanner,reports,now):
                 _,span=scanner.calendar(m,now)
                 if span and span[0]+660<=now<span[1]-300:
                     eligible_states[m]=state
-            signals=[x for x in alerts if x['market'] in eligible_states and (x['market'],x['symbol']) not in run.seen]
+            signals=[x for x in alerts if x['market'] in eligible_states and (x['market'],x['symbol']) not in run.seen
+                     and not (run.ledger and run.ledger.blocks(x['symbol']))]
             if eligible_states:
                 desk.scan(eligible_states,signals,time.time())
     board.status=run.status()
@@ -170,16 +174,20 @@ def monitor(run,desk,reports,risk_reports):
         scanner.pool.shutdown(cancel_futures=True)
 
 
-def begin(plan,root,*,resume=False):
+def begin(plan,root,*,resume=False,combined=False,split=None,extra=()):
     require(not (root/'pending.txt').exists(),'이전 접수 미확인 · ORDERS.md의 복구 절차를 확인하세요.')
     rows=None
-    if resume:
-        path=journal.latest(root)
+    prior=shared.current(root) if combined or not resume else None
+    if resume or (combined and prior):
+        path=prior if combined else journal.latest(root)
         rows=journal.read(path)
-        print('기존 실행 내역을 토스와 대조합니다. 종료일이 지나면 조회와 보고서만 갱신합니다.')
+        print('기존 실행과 토스 주문을 대조합니다. 기간 연장은 6번에서 새 승인 후에만 가능합니다.')
     else:
         check_login()
-    print('토스에서 분리한 현금 전용 일반 계좌와 권한, 허용 IP를 확인하세요.')
+    if combined or (rows and rows[0]['version']==3):
+        print('기존 계좌 · 미수·신용·자동환전을 끄고 주식모으기와 예약 주문의 종목을 제외하세요.')
+    else:
+        print('토스에서 분리한 현금 전용 일반 계좌와 권한, 허용 IP를 확인하세요.')
     print('시세 감시기 등 같은 키를 쓰는 다른 프로그램을 닫으세요. 입력은 이 맥에서만 하세요.')
     print('아래 입력 후 인증과 계좌 조회를 합니다. 최종 승인 전에는 주문을 전송하지 않습니다.')
     number=getpass.getpass('계좌번호  ').replace('-','').strip()
@@ -194,26 +202,48 @@ def begin(plan,root,*,resume=False):
         plan,first=journal.plan_for(rows,number)
         log=engine.Log(root,existing=path)
         initial=engine.Grant(plan,seq,rows[0]['started'],engine.halt_stamp(root))
-        run=engine.Run(initial,root,feed,log,restoring=True)
+        ledger=shared.Ledger(rows[0]['ledger'],plan) if rows[0]['version']==3 else None
+        run=engine.Run(initial,root,feed,log,restoring=True,ledger=ledger)
         journal.replay(run,rows)
         if run.active:
             run.reconcile(read_only=True)
+        if ledger:
+            require(not run.active or all(shared.symbol(s)!=shared.symbol(run.active[0].symbol) for s in extra),
+                    '추가 보호 종목에 진행 중인 주문이 있습니다. 토스에서 먼저 확인하세요.')
+            run.refresh(extra=extra)
         log('sync',balance=run.balance)
         show_report(path)
-        if run.date()>run.grant.end or (not run.active and run.full):
-            print('종료일 또는 횟수 한도 도달 · 조회 완료, 주문 없음')
-            return
-        print('기존 승인 기간과 사용 횟수를 유지합니다. 현재 진행 주문',run.status()['active'] or '없음')
-        check_login()
-        grant=engine.approve(plan,seq,number[-4:],root,first=first)
-        run.grant=dataclasses.replace(grant,started=initial.started)
+        finished=run.date()>run.grant.end or (not run.active and run.full)
+        if finished:
+            if not combined or run.active or run.balance<=0:
+                print('종료일 또는 한도 도달 · 조회 완료, 새 주문 없음')
+                return
+            print('기간 연장 · 최초 원금과 규칙은 유지하고 누적 순손익도 그대로 이어갑니다.')
+            check_login()
+            run.grant=engine.approve(plan,seq,number[-4:],root,ledger=ledger)
+            log('renewed',started=run.grant.started,end=run.grant.end)
+            run.seen.clear()
+        else:
+            print('기존 기간과 횟수 유지 · 진행 주문',run.status()['active'] or '없음')
+            check_login()
+            first=dt.datetime.fromtimestamp(run.grant.started,KST).date()
+            grant=engine.approve(plan,seq,number[-4:],root,first=first,ledger=ledger)
+            run.grant=dataclasses.replace(grant,started=run.grant.started)
         run.guard()
         log('resumed',balance=run.balance)
     else:
-        pair.flat(reader,seq)
-        grant=engine.approve(plan,seq,number[-4:],root)
-        log=engine.Log(root)
-        run=engine.Run(grant,root,feed,log,marker=journal.account_marker(number))
+        if combined:
+            ledger=shared.Ledger.open(reader,seq,plan,split,extra)
+        else:
+            if prior:
+                head=journal.read(prior)[0]
+                require(journal.bind(number,head['salt'])!=head['binding'],
+                        '이 계좌는 기존 계좌 장부가 있습니다. 6번에서 이어가세요.')
+            pair.flat(reader,seq)
+            ledger=None
+        grant=engine.approve(plan,seq,number[-4:],root,ledger=ledger)
+        log=engine.Log(root,combined=combined)
+        run=engine.Run(grant,root,feed,log,marker=journal.account_marker(number),ledger=ledger)
     del number
     reports=queue.Queue()
     risk_reports=queue.Queue()
@@ -222,8 +252,7 @@ def begin(plan,root,*,resume=False):
     reason='실행 또는 네트워크 오류 · 토스 내역 확인 필요'
     try:
         run.guard()
-        if not run.active:
-            pair.flat(reader,seq)
+        run.refresh()
         reason=monitor(run,desk,reports,risk_reports)
     except Stop as err:
         reason=str(err)
@@ -258,14 +287,15 @@ def history(root):
             'completed':'양쪽 체결 확인','ended':'실행 종료','expired':'미체결 종료',
             'phase':'주문 상태','protected':'양방향 등록','switching':'조건 전환 시도',
             'closing':'마감 매도 준비','close_order':'마감 매도 접수',
-            'risk':'위험 점검','outage':'조회 지연','recovered':'조회 재개','resumed':'복구 실행','sync':'대조 완료'}
+            'risk':'위험 점검','outage':'조회 지연','recovered':'조회 재개','resumed':'복구 실행','sync':'대조 완료',
+            'protected_symbols':'보호 종목 추가','renewed':'기존 계좌 기간 연장'}
     names={'symbol':'종목','qty':'수량','buy':'매수','sell':'매도','used':'예약 원화','pnl_krw':'순손익','balance':'운용 기준액',
            'reason':'사유','expiry':'만료','estimate':'추정 매수비용','end':'종료일','request':'요청 ID'}
     for line in path.read_text(encoding='utf-8').splitlines():
         row=json.loads(line)
         text='  '.join(n+' '+str(row[k]) for k,n in names.items() if k in row)
         print(''.join(c for c in str(row['at'])[:19]+'  '+labels.get(row['event'],'상태 갱신')+'  '+text if c.isprintable()))
-    if json.loads(path.read_text(encoding='utf-8').splitlines()[0]).get('version')==2:
+    if json.loads(path.read_text(encoding='utf-8').splitlines()[0]).get('version') in (2,3):
         show_report(path)
     if (root/'pending.txt').exists():
         print('접수 여부 미확인 · 추가 등록 차단 중')
@@ -274,7 +304,7 @@ def history(root):
 def preview():
     today=pair.today()
     board=Board(None,dict(markets='KR + US',cap=500000,balance=528800,pnl=28800,limit=528800,closed=3,wins=3,used=0,n=3,count=8,
-        end=str(today+dt.timedelta(days=29)),note='가상 후보 제외 · 일정 미확인',active=None))
+        shared=dict(krw='258800',usd='200.00',protected=6),end=str(today+dt.timedelta(days=29)),note='가상 후보 제외 · 일정 미확인',active=None))
     board.demo=True
     watch.example(board)
     server,url=watch.serve(board)
@@ -300,10 +330,12 @@ def main():
     require(len(sys.argv)==1 and sys.stdin.isatty() and sys.stdout.isatty(),'직접 연 터미널에서만 사용하세요.')
     print('MinuteWatch  /  기간 한정 규칙 실행')
     print('1  규칙 미리보기 · 로그인과 증권사 연결 없음')
-    print('2  실계좌 자동 매매 설정 · 최종 승인 후 실제 주문 가능')
+    print('2  빈 전용 계좌에서 새로 시작 · 최종 승인 후 실제 주문 가능')
     print('3  최근 실행 내역 · 증권사 연결 없음')
     print('4  자동 매매 화면 예시 · 로그인과 증권사 연결 없음')
     print('5  최근 실행 대조·복구 · 재승인 후 재개, 기간 종료 후에는 조회만')
+    print('6  기존 토스 계좌 · 전용 장부로 시작·재개·기간 연장 · 승인 후 실제 주문 가능')
+    print('7  기존 계좌 규칙 미리보기 · 계좌 연결 없음')
     mode=input('번호 선택 (그 외 종료)   ').strip()
     if mode=='4':
         preview()
@@ -311,14 +343,26 @@ def main():
     if mode=='3':
         history(ROOT)
         return
-    if mode not in ('1','2','5'):
+    if mode not in ('1','2','5','6','7'):
         return
-    plan=None
-    if mode!='5':
+    combined=mode in ('6','7')
+    prior=shared.current(ROOT) if mode=='6' else None
+    plan=split=None
+    extra=set()
+    if mode!='5' and not prior:
         print('단위는 원, 한국 날짜, 퍼센트입니다. 금액·퍼센트에는 기호와 쉼표를 넣지 마세요.')
         plan=rules.ask_plan(advanced=True)
-        print(engine.describe(plan,pair.today()))
-    if mode=='1':
+        print(engine.describe(plan,pair.today(),existing=combined))
+        if combined:
+            split=shared.ask_split(plan)
+            print(f'최초 배정 · 국내 {plan.cap-split:,}원, 미국 {split:,}원 상당의 보유 달러 · 자동환전 없음')
+    if combined:
+        if prior:
+            print('이 맥의 기존 계좌 장부와 누적 순손익을 이어갑니다. 규칙과 원금을 다시 설정하지 않습니다.')
+        print('개인 보유·진행 주문 종목은 자동 제외합니다. 토스에서 주식모으기·예약 주문도 확인하세요.')
+        extra=shared.exclusions(input('추가 보호 종목 코드 (쉼표 구분, 예 005930,AAPL · 없으면 Enter)  '))
+        print(f'추가 보호 {len(extra)}개 · 장부에 추가된 보호 종목은 이후에도 제외합니다.')
+    if mode in ('1','7'):
         print('미리보기 종료 · 승인과 계좌 연결 없음')
         return
     ROOT.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -327,7 +371,9 @@ def main():
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
             raise Stop('이미 실행 중인 주문 프로그램이 있습니다.')
-        begin(plan,ROOT,resume=mode=='5')
+        if combined:
+            require(shared.current(ROOT)==prior,'장부 상태 변경 · 처음부터 다시 확인하세요.')
+        begin(plan,ROOT,resume=mode=='5',combined=combined,split=split,extra=extra)
 
 
 if __name__=='__main__':

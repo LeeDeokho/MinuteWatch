@@ -14,6 +14,7 @@ import pair
 import rules
 import capital
 import closeout
+import shared
 import market
 from pair import KST, Stop, require
 from rules import eligible
@@ -116,21 +117,32 @@ class ExitPair:
 
 class Log:
     """Local append-only history. The file never grants permission on a subsequent run."""
-    def __init__(self,root,existing=None):
+    def __init__(self,root,existing=None,*,combined=False):
+        self.combined=existing.name.startswith('shared-') if existing else combined
         if existing:
             self.path=existing
+            if self.combined:
+                shared.verify_file(self.path)
             return
+        if self.combined:
+            require(shared.current(root) is None,'기존 계좌 운용 장부가 이미 있습니다.')
         path=root/'runs'
         path.mkdir(mode=0o700,parents=True,exist_ok=True)
-        self.path=path/(dt.datetime.now(KST).strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(4)+'.jsonl')
+        self.path=path/(('shared-' if self.combined else '')+dt.datetime.now(KST).strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(4)+'.jsonl')
         self.path.touch(mode=0o600,exist_ok=False)
+        if self.combined:
+            shared.checkpoint_write(self.path)
 
     def __call__(self,event,**fields):
+        if self.combined:
+            shared.verify_file(self.path)
         row=dict(at=dt.datetime.now(KST).isoformat(timespec='seconds'),event=event,**fields)
         with self.path.open('a',encoding='utf-8') as f:
             f.write(json.dumps(row,ensure_ascii=False,default=str)+'\n')
             f.flush()
             os.fsync(f.fileno())
+        if self.combined:
+            shared.checkpoint_write(self.path)
 
 
 def signal_stop(root):
@@ -147,8 +159,9 @@ def halt_stamp(root):
         return None
 
 
-def describe(plan,day):
-    return plan.summary(day)+"""
+def describe(plan,day,*,existing=False):
+    scope=("개인 종목과 같은 종목의 주문은 차단" if existing else "중복·기존 보유·진행 주문이 있으면 차단")
+    return plan.summary(day)+f"""
 등록 전 조건
  • 이 실행 안에서 얻은 30분 이내 Codex 조사 중 공시·기사 링크와 확정 일정이 있는 후보
  • 토스 전 거래일 종가가 일치하는 활성 보통주만 대상, 국내 경고 조회 시 제외
@@ -157,7 +170,7 @@ def describe(plan,day):
  • 정규장 개장 11분 후부터 마감 5분 전까지 등록, 한국은 종가 단일가 전 기준
  • 한 쌍씩만 등록, 잔여 한도와 해당 통화 현금으로 가능한 최대 정수 수량
  • 전량 왕복 체결 시 비용 차감 후 수익은 더하고 손실은 뺍니다. 미체결 만료는 대조 후 해제합니다.
- • 중복·기존 보유·진행 주문이 있으면 차단, 자동 환전·신용·미수 사용 안 함
+ • {scope}, 자동 환전·신용·미수 사용 안 함
 실제 거래에 적용되는 내용
  • 한 방향은 매도 조건 하나, 양방향은 하락 조건부터 등록한 뒤 매수 전량 체결 확인 후 OCO 전환을 시도합니다.
  • 전환은 기존 조건을 취소하고 재등록합니다. 전환 실패·응답 불명 시 매도 보호가 남지 않을 수 있습니다.
@@ -180,11 +193,13 @@ class Grant:
         return self.plan.end(dt.datetime.fromtimestamp(self.started,KST).date())
 
 
-def approve(plan,seq,suffix,root,ask=input,emit=print,*,first=None):
+def approve(plan,seq,suffix,root,ask=input,emit=print,*,first=None,ledger=None):
     require(type(seq) is int and seq>0 and re.fullmatch('[0-9]{4}',suffix),'계좌 식별 오류')
     mark=halt_stamp(root)
     day=pair.today()
-    emit(f'\n실계좌 끝 {suffix} · 라이브 규칙 승인\n'+describe(plan,first or day))
+    emit(f'\n실계좌 끝 {suffix} · 라이브 규칙 승인\n'+describe(plan,first or day,existing=ledger is not None))
+    if ledger:
+        emit(ledger.explain())
     phrase=f'LIVE {suffix} {plan.cap} {secrets.token_hex(3).upper()}'
     start=time.monotonic()
     answer=ask('실제 자동 주문을 승인할 때만 180초 이내에 입력  '+phrase+'\n그 외 취소  ')
@@ -194,9 +209,10 @@ def approve(plan,seq,suffix,root,ask=input,emit=print,*,first=None):
 
 
 class Run:
-    def __init__(self,grant,root,feed,log,clock=time.time,*,marker=None,restoring=False):
+    def __init__(self,grant,root,feed,log,clock=time.time,*,marker=None,restoring=False,ledger=None):
         self.grant,self.root,self.feed,self.log,self.clock=grant,root,feed,log,clock
         self.reader=Connection(feed)
+        self.ledger=ledger
         self.used=D(0)  # amount reserved while one ticket is outstanding
         self.pnl=D(0)
         self.turnover=D(0)
@@ -214,15 +230,36 @@ class Run:
         self.active=None
         self.last_time=grant.started
         self.note='승인 완료 · 새 조사 대기'
+        if ledger and isinstance(log,Log):
+            require(log.combined,'공유 장부 전용 파일 필요')
         if not restoring:
-            self.log('approved',version=2,rules=dataclasses.asdict(grant.plan),end=grant.end,
-                     started=grant.started,**(marker or {}))
+            fields=dict(marker or {})
+            if ledger:
+                fields['ledger']=ledger.seed()
+            self.log('approved',version=3 if ledger else 2,rules=dataclasses.asdict(grant.plan),
+                     end=grant.end,started=grant.started,**fields)
+
+    def view(self,t):
+        if not self.ledger:
+            return self.reader
+        start=dt.datetime.fromtimestamp(self.grant.started,KST).date()
+        return shared.Target(self.reader,self.grant.seq,self.ledger,t,start)
+
+    def refresh(self,*,extra=()):
+        if self.ledger:
+            self.ledger.observe(self.reader,self.grant.seq,self.log,extra=extra,
+                                active=self.active[0].symbol if self.active else None)
+        elif not self.active:
+            pair.flat(self.reader,self.grant.seq)
+
 
     def date(self):
         return dt.datetime.fromtimestamp(self.clock(),KST).date()
 
     def guard(self):
         g=self.grant
+        if self.ledger and isinstance(self.log,Log):
+            shared.verify_file(self.log.path)
         now=self.clock()
         require(now>=self.last_time-2 and now>=g.started,'시계가 이전으로 변경되었습니다.')
         self.last_time=max(self.last_time,now)
@@ -254,32 +291,38 @@ class Run:
                 active=f'{t.symbol} · {t.qty}주 · 마감 매도 {self.exit_order[2]:,} {t.unit}'
             elif self.target:
                 active+=f' · 상승 {self.target:,} '+('OCO 전환됨' if self.buy_id else '전환 대기')
-        return dict(balance=int(self.balance),available=int(max(0,self.balance-self.used)),limit=int(self.limit),
+        fund=None
+        if self.ledger:
+            fund=dict(protected=len(self.ledger.protected),krw=str(self.ledger.cash['KRW']),
+                      usd=str(self.ledger.cash['USD']))
+        return dict(shared=fund,balance=int(self.balance),available=int(max(0,self.balance-self.used)),limit=int(self.limit),
                     pnl=int(self.pnl),turnover=int(self.turnover),closed=self.closed,wins=self.wins,
                     expired=self.expiries,risk=self.risk,markets=' + '.join(g.plan.markets),cap=g.plan.cap,used=int(self.used),n=len(self.seen),
                     count=g.plan.count,end=str(g.end),note=self.note,active=active)
 
-    def promote(self,t,key,buy):
+    def promote(self,t,key,buy,view):
         """Upgrade only a watched, fully owned exit. Never cancel and issue a second order locally."""
         seq=self.grant.seq
-        holdings=self.reader.get('holdings',seq)['items']
+        holdings=view.get('holdings',seq)['items']
         eligible(len(holdings)==1 and holdings[0]['symbol']==t.symbol
                  and holdings[0]['marketCountry']==t.market and holdings[0]['currency']==t.unit
                  and pair.amount(holdings[0]['quantity'])==t.qty,'보유 수량 대조 대기')
-        opened=self.reader.get('orders',seq,status='OPEN')
+        opened=view.get('orders',seq,status='OPEN')
         eligible(opened['orders']==[] and opened['hasNext'] is False and not opened.get('nextCursor'),'일반 주문 진행 중')
-        conditions=self.reader.get('conditional-orders',seq,status='OPEN')
+        conditions=view.get('conditional-orders',seq,status='OPEN')
         eligible(conditions['hasNext'] is False and not conditions.get('nextCursor')
                  and len(conditions['conditionalOrders'])==1 and conditions['conditionalOrders'][0]['status']=='WATCHING'
                  and conditions['conditionalOrders'][0]['symbol']==t.symbol
                  and conditions['conditionalOrders'][0]['conditionalOrderId']==key,'감시 조건 대조 대기')
-        net=self.reader.get('sellable-quantity',seq,symbol=t.symbol)
+        net=view.get('sellable-quantity',seq,symbol=t.symbol)
         eligible(pair.amount(net['sellableQuantity'],True)==t.qty,'매도 가능 수량 대기')
         price=pair.only(self.feed.get('prices',symbols=t.symbol),'전환 시세 확인 불가')
         stamp=market.epoch(price['timestamp'])
         eligible(price['symbol']==t.symbol and price['currency']==t.unit
                  and t.sell<pair.amount(price['lastPrice'])<self.target
                  and 0<=self.clock()-stamp<=10,'OCO 전환 가격 대기')
+        if self.ledger:
+            view.audit(key,watched=True)
         ref=secrets.token_hex(16)
         def barrier():
             self.guard()
@@ -304,16 +347,21 @@ class Run:
         if not self.active:
             return
         t,key=self.active
+        view=self.view(t)
         if self.exit_order:
-            state=closeout.result(self.reader,self.grant.seq,t,self.exit_order)
+            state=closeout.result(view,self.grant.seq,t,self.exit_order)
         else:
-            state=capital.reconcile(self.reader,self.grant.seq,key,t,buy_id=self.buy_id,target=self.target)
+            state=capital.reconcile(view,self.grant.seq,key,t,buy_id=self.buy_id,target=self.target)
+        if self.ledger:
+            view.audit(None if self.exit_order else key,terminal=state.state in ('closed','expired'))
         self.held=state.buy is not None or state.state in ('partial','costs')
         if state.state in ('closed','expired'):
             if state.state=='closed':
                 record=capital.close_record(t,state,self.fx)
                 change=record['pnl_krw']
                 require(not ({record['buy_id'],record['sell_id']} & self.refs),'중복 체결 ID')
+                if self.ledger:
+                    self.ledger.credit(record)
                 self.log('completed',symbol=t.symbol,identifier=key,balance=self.balance+change,**record)
                 self.refs.update((record['buy_id'],record['sell_id']))
                 self.pnl+=change
@@ -337,14 +385,14 @@ class Run:
         require(self.date()<=t.expiry or state.state=='costs','조건 기한 경과 · 토스 대조 필요')
         if not read_only and not self.exit_order and self.grant.plan.close_out:
             try:
-                if closeout.attempt(self,state):
+                if closeout.attempt(self,state,view):
                     return
             except rules.Skip as why:
                 self.note=t.symbol+' · '+str(why)
                 return
         if not read_only and self.target and state.state=='protect' and not self.buy_id:
             try:
-                self.promote(t,key,state.buy)
+                self.promote(t,key,state.buy,view)
             except rules.Skip as why:
                 self.note=f'{t.symbol} 하락 조건 감시 · {why}'
             return
@@ -360,6 +408,9 @@ class Run:
         require(not (self.root/'pending.txt').exists(),'이전 요청 확인 필요')
         item=rules.qualify(report,g.plan,g.started,self.clock(),self.seen,capital=self.balance)
         m,s=item['market'],item['symbol']
+        if self.ledger:
+            self.refresh()
+            eligible(not self.ledger.blocks(s),'보호 종목 제외')
         # Every candidate is independently checked even when the report supplied an accurate price.
         before=self.clock()
         prev,until,bar=rules.previous(self.feed,item,before)
@@ -381,18 +432,30 @@ class Run:
             if end:
                 until=min(until,end-1200)
         _,_,target=rules.prices(policy,base,m)
-        ticket=rules.size(proto,pair.terms(self.reader,proto,g.seq),self.limit)
-        _,(fee,fx,total)=pair.verify(self.reader,ticket,g.seq,limit=self.limit)
+        view=self.view(proto)
+        if self.ledger and view.history():
+            self.refresh(extra=[s])
+            raise rules.Skip('기존 거래 종목 제외')
+        ticket=rules.size(proto,pair.terms(view,proto,g.seq),self.limit)
+        _,(fee,fx,total)=pair.verify(view,ticket,g.seq,limit=self.limit)
         eligible(total<=self.limit,'비용이 잔여 한도 초과')
         last,fresh_until=rules.quote(self.feed,m,s,prev,self.clock)
         # No repricing after the final check. A price move requests a fresh future study.
         eligible(rules.template(policy,item,last,day,g.end,limit=self.limit)==proto,'조회 중 기준 가격 변경')
+        if self.ledger:
+            self.ledger.check_cost(ticket,fee)
+            view.audit(None,terminal=True)
+            available=view.get('buying-power',g.seq,currency=ticket.unit)
+            eligible(pair.amount(available['cashBuyingPower'],True)>=ticket.buy*ticket.qty+fee,
+                     '전용 현금이 변경되어 등록 보류')
         def guard_before_send():
             self.guard()
             require(self.active is None and not self.full and (m,s) not in self.seen,'등록 상태 변경')
             require(self.date()==day and self.clock()<min(until,item['time']+1800,fresh_until,before+25),
                     '확인 시간 초과 · 등록 중지')
             require(ticket.qty>=1 and total>0 and total<=self.limit and fx>0,'가용 금액·종목당 한도 초과')
+            if self.ledger:
+                self.ledger.check_cost(ticket,fee)
             ticket.check(limit=self.limit)
         guard_before_send()
         key=secrets.token_hex(16)

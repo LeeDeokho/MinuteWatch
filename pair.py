@@ -162,6 +162,16 @@ def account(api,entered):
     return acct["accountSeq"]
 
 
+def dollar_rate(api):
+    x=api.get("exchange-rate",baseCurrency="USD",quoteCurrency="KRW")
+    require(x["baseCurrency"]=="USD" and x["quoteCurrency"]=="KRW","환율 통화 오류")
+    start,end=[dt.datetime.fromisoformat(x[key].replace('Z','+00:00')) for key in ('validFrom','validUntil')]
+    require(start<=dt.datetime.now(KST)<end,"최신 환율을 확인할 수 없습니다.")
+    fx=amount(x["rate"])
+    require(fx>1,"환율 정보 오류")
+    return fx
+
+
 def terms(api,t,seq):
     date=today().isoformat()
     fee=only([r for r in api.get("commissions",seq) if r["marketCountry"]==t.market
@@ -169,13 +179,7 @@ def terms(api,t,seq):
               and (not r.get("endDate") or r["endDate"]>=date)],"현재 매수 수수료 확인 불가")
     rate=amount(fee["commissionRate"],True)
     require(rate<1,"수수료율 오류")
-    fx=D(1)
-    if t.market=="US":
-        x=api.get("exchange-rate",baseCurrency="USD",quoteCurrency="KRW")
-        require(x["baseCurrency"]=="USD" and x["quoteCurrency"]=="KRW","환율 통화 오류")
-        start,end=[dt.datetime.fromisoformat(x[key].replace('Z','+00:00')) for key in ('validFrom','validUntil')]
-        require(start<=dt.datetime.now(KST)<end,"최신 환율을 확인할 수 없습니다.")
-        fx=amount(x["rate"])
+    fx=dollar_rate(api) if t.market=="US" else D(1)
     cash=api.get("buying-power",seq,currency=t.unit)
     require(cash["currency"]==t.unit,"매수 가능 통화 불일치")
     return rate,fx,amount(cash["cashBuyingPower"],True)
@@ -214,7 +218,7 @@ def verify(api,t,seq,*,limit=CAP):
 
 
 def flat(api,seq):
-    require(api.get('holdings',seq)['items']==[],"기존 보유 주식이 있습니다. 비어 있는 별도 계좌만 지원합니다.")
+    require(api.get('holdings',seq)['items']==[],"조회 범위에 보유 주식이 있습니다. 토스에서 수량을 확인하세요.")
     for endpoint,key in [('orders','orders'),('conditional-orders','conditionalOrders')]:
         result=api.get(endpoint,seq,status='OPEN')
         require(result[key]==[] and result["hasNext"] is False and not result.get("nextCursor"),

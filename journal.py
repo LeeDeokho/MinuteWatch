@@ -1,6 +1,8 @@
 """Local run history. A saved journal never authorizes a live request."""
 from __future__ import annotations
 import datetime as dt
+from dataclasses import replace
+import shared
 from decimal import Decimal as D, ROUND_CEILING
 import hashlib
 import hmac
@@ -34,11 +36,13 @@ def latest(root):
 
 def read(path):
     require(not path.is_symlink() and path.is_file(),'올바른 실행 기록이 필요합니다.')
+    if path.name.startswith('shared-'):
+        shared.verify_file(path)
     try:
         rows=[json.loads(line) for line in path.read_text(encoding='utf-8').splitlines()]
     except (OSError,ValueError) as err:
         raise pair.Stop('기록 손상 · 토스에서 거래 내역을 확인하세요.') from err
-    require(rows and rows[0]['event']=='approved' and rows[0].get('version')==2,'이전 형식 기록은 3번에서 확인하세요.')
+    require(rows and rows[0]['event']=='approved' and rows[0].get('version')==(3 if path.name.startswith('shared-') else 2),'이전 형식 기록은 3번에서 확인하세요.')
     return rows
 
 
@@ -73,9 +77,24 @@ def replay(run,rows):
     """Rebuild the approved budget. Recheck every realized execution before granting any credit."""
     pending=None
     change=None
+    if rows[0].get('version')==3:
+        require(run.ledger is not None and run.ledger.seed()==rows[0]['ledger'],'보호 장부 불일치')
     for r in rows[1:]:
         event=r['event']
-        if event=='prepared':
+        if event=='protected_symbols':
+            require(run.ledger and all(re.fullmatch('[a-f0-9]{64}',v) for v in r['added']),
+                    '보호 종목 복구 불가')
+            run.ledger.protected.update(r['added'])
+            require(not run.active or not run.ledger.blocks(run.active[0].symbol),'진행 주문과 보호 목록 충돌')
+        elif event=='renewed':
+            first=dt.datetime.fromtimestamp(r['started'],KST).date()
+            require(run.ledger and not pending and not change and not run.active
+                    and r['started']>=run.grant.started and (first>run.grant.end or run.full)
+                    and run.grant.plan.end(first).isoformat()==r['end'] and first<=pair.today(),
+                    '기간 연장 기록 확인 불가')
+            run.grant=replace(run.grant,started=r['started'])
+            run.seen.clear()
+        elif event=='prepared':
             require(not run.active and not pending and not run.full,'중복 주문 준비 기록')
             pending=r
         elif event=='registered':
@@ -93,6 +112,8 @@ def replay(run,rows):
                     0<est<=run.limit and est==D(r['used']) and
                     ((t.buy*t.qty+amount(x['fee'],True))*fx).to_integral_value(rounding=ROUND_CEILING)==est and
                     (t.unit=='KRW' and fx==1 or t.unit=='USD' and fx>1),'복구할 주문과 한도 불일치')
+            if run.ledger:
+                run.ledger.check_cost(t,amount(x['fee'],True))
             run.target=check_terms(run.grant,x,t)
             run.used=est
             run.turnover+=est
@@ -138,6 +159,8 @@ def replay(run,rows):
                         and t.symbol==r['symbol'] and not ({r['buy_id'],r['sell_id']} & run.refs),
                         '과거 체결 내역 불일치')
                 run.refs.update((r['buy_id'],r['sell_id']))
+                if run.ledger:
+                    run.ledger.credit(record)
                 run.pnl+=delta
                 require(run.balance==D(r['balance']),'복구 자금 불일치')
                 run.closed+=1
@@ -151,7 +174,7 @@ def replay(run,rows):
             require(event in ('ended','resumed','skipped','phase','risk','outage','recovered','sync'),
                     '알 수 없는 기록 형식')
     require(not pending and not change,'전송 완료 확인 불가 · 재전송하지 말고 토스 내역을 대조하세요.')
-    if not run.active:
+    if not run.active and not run.ledger:
         pair.flat(run.reader,run.grant.seq)
 
 
@@ -205,6 +228,13 @@ def export(path):
            f"실현 수익률 {s['rate']:+.2f}% · 거래 종료 시점 기준 최대 낙폭 {s['drawdown']:.2f}% · 완료 {n}건 · 이익 {s['won']}건 · 미체결 종료 {s['expired']}건",'',
            '평가손익, 실제 환전손익, 미확인 비용과 별도 부과 세금은 제외합니다. USD 손익은 등록 시 참고 환율로 환산합니다. 체결내역과 현재 잔고를 토스에서 확인하세요.','',
            '| 통화 | 수수료 합계 | 거래세 등 합계 |','|---|---:|---:|']
+    if rows[0]['version']==3:
+        wallets={k:D(v) for k,v in rows[0]['ledger']['initial'].items()}
+        for item in s['trades']:
+            wallets[item['currency']]+=D(item['net'])
+        lines[2:2]=['기존 계좌 전용 장부 · 개인 자산과 개인 매매 손익 제외',
+                    f"전용 원화 {wallets['KRW']:,}원 · 전용 달러 {wallets['USD']:,}달러 (진행 주문 예약 전)",
+                    '현금과 증권계좌 권한은 공유합니다. 조건주문과 실제 체결은 토스에서 확인하세요.','']
     for u in ('KRW','USD'):
         lines.append(f"| {u} | {s['fees'][u]:,} | {s['taxes'][u]:,} |")
     lines+=['','| 확인 일시 | 종목 | 수량 | 통화 | 매수액 | 매도액 | 순손익 | 환산 손익(원) | 기준액(원) |',
