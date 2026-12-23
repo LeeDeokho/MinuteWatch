@@ -1,0 +1,366 @@
+<style>
+#strategyInfo,#planMessage{padding:10px 14px;border-radius:9px;background:#e3f6ee;color:var(--green);font-size:13px;margin:0 0 12px}
+#planMessage[data-error=true],#strategyInfo[data-error=true]{background:#fff0d8;color:#873f0b}
+#strategyTools button{background:white;border:1px solid #cddfdf;font-weight:600;color:var(--green)}
+#strategyTools .line{gap:8px}
+#planName,#guideName{overflow-wrap:anywhere}
+#planDialog{color:var(--ink);width:min(810px,96vw);max-height:94vh;padding:0;border:none;border-radius:18px;box-shadow:0 22px 80px #0e324433;font:inherit}
+#planDialog[open]{display:flex;flex-direction:column}
+#planDialog::backdrop{background:rgba(10,35,45,.39)}
+#planDialog .head,#planDialog .foot{padding:16px 22px;gap:8px}
+#planDialog .head{border-bottom:1px solid var(--line)}
+#planDialog .head h2{font-size:19px}
+#planDialog .foot{border-top:1px solid var(--line);justify-content:flex-end;background:#f8fbfb}
+#planDialog .foot button,#planDialog .head,#planDialog .foot{flex-shrink:0}
+#planDialog button{font-weight:600;color:#305966;background:#e9f1f2}
+#planDialog button.primary{background:var(--green);color:white}
+#planDialog button:hover,#strategyTools button:hover{filter:brightness(.94)}
+#planDialog button:disabled,#strategyTools button:disabled{opacity:.5;cursor:default}
+#planDialog button.link{padding-inline:6px;background:transparent;color:var(--green)}
+#planDialog .left{margin-right:auto}
+#planBody{overflow-y:auto;overscroll-behavior:contain;padding:18px 22px;min-height:64px}
+#planDialog h3{margin:16px 0 8px;font-size:15px;color:var(--green)}
+#planDialog small{display:block;line-height:1.55}
+#planDialog fieldset{border:0;min-width:0;margin:0;padding:0}
+#planDialog label,#planDialog legend{display:block;font-size:13px;font-weight:550;color:#35515c;padding:0}
+#planDialog input:not([type=checkbox]),#planDialog select,#planDialog textarea{display:block;font:inherit;font-size:14px;color:var(--ink);min-width:0;width:100%;border-radius:8px;border:1px solid #c9dada;background:white;padding:7px 10px;margin:5px 0 0}
+#planDialog input:read-only:not([type=checkbox]){background:#f5f8f8}
+#planDialog textarea{resize:vertical;min-height:100px;line-height:1.6;margin-bottom:5px}
+#planDialog :focus-visible{outline:2px solid #13907d;outline-offset:2px}
+#planDialog select{height:38px}
+#planDialog .grid{display:grid;gap:12px 16px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#planDialog .params label{position:relative}
+#planDialog .params label span{position:absolute;right:12px;bottom:8px;color:var(--sub);font-weight:400;pointer-events:none}
+#planDialog .params input[type=number]{padding-right:34px}
+#planDialog .options{display:flex;flex-wrap:wrap;gap:6px 22px;border-bottom:1px solid var(--line);padding:12px 0 14px}
+#planDialog .options fieldset{display:flex;flex-wrap:wrap;column-gap:11px}
+#planDialog .options legend{margin-bottom:5px}
+#planDialog .options label{display:flex;align-items:center;gap:4px;cursor:pointer;min-height:24px}
+#planDialog input[type=checkbox]{width:16px;height:16px;accent-color:var(--green);margin:0}
+#planDialog .info{padding:11px 13px;background:#eff6f6;border-radius:9px;color:#3d5963;font-size:13px;margin:12px 0}
+#planDialog .selects{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) 145px auto;gap:12px}
+#planDialog .selects button{height:38px}
+#planDialog .review{border:1px solid var(--line);border-radius:10px;margin-top:12px;overflow:hidden}
+#planDialog .review>div{display:grid;gap:12px;grid-template-columns:112px minmax(0,1fr) minmax(0,1fr);padding:8px 14px;font-size:13px;overflow-wrap:anywhere}
+#planDialog .review>div+div{border-top:1px solid #e9eff0}
+#planDialog .review>div:first-child{background:#f0f6f6;font-weight:650}
+#planDialog .review.single>div{grid-template-columns:116px minmax(0,1fr)}
+#planDialog .review .changed{background:#edfaf4}
+#planDialog .changed span:last-child{color:var(--green);font-weight:600}
+#planDialog .review span{white-space:pre-wrap}
+#planDialog #planMessage{margin:0;border-radius:0;padding:8px 22px;flex-shrink:0}
+#planDialog #planHint{overflow-wrap:anywhere}
+#planDialog .hint{margin-top:8px}
+@media(max-width:720px){
+ #planDialog .head,#planDialog .foot{padding:10px 14px}
+ #planBody{padding:12px 14px}
+ #planDialog .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #planDialog .selects{grid-template-columns:minmax(0,1fr) 116px auto}
+ #planDialog .review>div{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr);padding:8px;gap:8px}
+ #planDialog .foot button{padding-inline:9px}
+}
+</style>
+<dialog id="planDialog" aria-labelledby="planHeading">
+<div class="line head"><h2 id="planHeading" class="left">전략 관리</h2><button class="link" id="toGuide" hidden>GPT 투자 지침 ↓</button><button id="planClose" aria-label="닫기">닫기</button></div>
+<div id="planBody">
+<div id="planLibrary">
+<div class="selects">
+<label>저장된 전략<select id="planFamily"></select></label>
+<label>버전<select id="planVersion"></select></label>
+<button id="planArchiveList">보관함</button>
+</div>
+<div id="planHint" class="info"></div>
+</div>
+<form id="planForm" novalidate hidden>
+<label>전략 이름<input type="text" id="draftName" required maxlength="30" autocomplete="off" placeholder="예시 · 실적 개선형"></label>
+<div class="options" id="draftOptions"></div>
+<h3>투자 금액과 매수 조건</h3>
+<div class="grid params" id="draftEntry"></div>
+<small class="hint">최대 5종목까지 투자 한도를 균등 분할합니다. 누적 실현이익에서 재투자할 금액을 정한 뒤, 사용 가능한 현금에 투자 비중을 적용합니다. 한 번에 한 종목만 보유합니다. 매수 한도는 전일 종가의 ±5% 이내, 매수 대기는 최대 30분입니다.</small>
+<h3>손절·익절 범위</h3>
+<div class="grid params" id="draftExit"></div>
+<small class="hint">주당 매수 한도 기준으로 손절은 1~10%, 익절은 1~25% 안에서 정합니다. 같은 값을 입력하면 비율이 고정됩니다.</small>
+<h3>GPT 조사 간격</h3>
+<div class="grid params" id="draftTiming"></div>
+<small class="hint">보유 재검토에는 매수 후 대기 시간과 직전 조사 후 간격이 모두 적용됩니다. 시장별 조사 한도와 계정 보호 기준은 그대로 유지됩니다.</small>
+<div class="line"><h3><label for="draftGuide">GPT 투자 지침</label></h3><small id="guideCount"></small></div>
+<textarea id="draftGuide" required maxlength="1500" rows="5"></textarea>
+<small>저장한 지침은 적용 후 후보 조사와 보유 재검토 때 GPT에 전송됩니다. 개인정보나 인증 정보를 넣지 마세요. 공시·기사 확인, 적정가와 확정 일정, 가격·거래량 기준이 지침보다 우선합니다.</small>
+</form>
+<div id="comparison">
+<small id="compareNote"></small>
+<div id="compareGrid" class="review"></div>
+</div>
+</div>
+<div id="planMessage" role="status" hidden></div>
+<div class="line foot" id="planButtons"></div>
+</dialog>
+<script>
+window.strategyEditor=(()=>{
+ const api=window.webkit?.messageHandlers?.strategies
+ if(!api)return
+ const dialog=$('planDialog'),form=$('planForm')
+ let library,loading=false,busy=false,selected,archived=false,draft,operation
+ const byId=id=>library?.items.find(x=>x.id===id)
+ const current=()=>byId(library?.selected)
+ const versions=family=>library.items.filter(x=>x.family===family)
+ const inArchive=item=>library.archived.includes(item.family)
+ const groups={markets:['투자 시장',marketName],scopes:['종목 규모',scopeName],bases:['투자 근거',{'실적 개선':'실적 개선','가치 회복':'가치 회복'}]}
+ const params={
+  allocation:['투자 비중',1,100,'%'],reinvest:['수익금 재투자',0,100,'%'],band:['전일 종가 대비 ±',0,5,'%'],wait:['매수 대기',1,30,'분'],
+  stopMin:['손절 최소',1,10,'%'],stopMax:['손절 최대',1,10,'%'],targetMin:['익절 최소',1,25,'%'],targetMax:['익절 최대',1,25,'%'],
+  pick:['신규 조사 간격',1,1440,'분'],review:['보유 재검토 간격',1,1440,'분'],hold:['매수 후 대기',0,1440,'분'],slots:['최대 보유 종목',1,5,'개']
+ }
+ for(const [key,[label,options]] of Object.entries(groups)){
+  const field=node('fieldset','')
+  field.append(node('legend',label))
+  for(const [value,title] of Object.entries(options)){
+   const line=node('label',''),check=document.createElement('input')
+   Object.assign(check,{type:'checkbox',value,name:key})
+   line.append(check,title);field.append(line)
+  }
+  $('draftOptions').append(field)
+ }
+ for(const [i,[key,[label,min,max,unit]]] of Object.entries(params).entries()){
+  const line=node('label',label),input=document.createElement('input')
+  Object.assign(input,{type:'number',name:key,min,max,step:1,required:true,title:min+'~'+max+unit})
+  line.append(input,node('span',unit))
+  $(i<4||key==='slots'?'draftEntry':i<8?'draftExit':'draftTiming').append(line)
+ }
+ function message(value='',error=false,id='planMessage'){
+  text(id,value);$(id).hidden=!value;$(id).dataset.error=error
+ }
+ function refresh(s){
+  $('strategyActions').hidden=false
+  $('editStrategy').disabled=!library
+  if(!library&&!loading){readLibrary();return}
+  if(!library)return
+  const locked=s.lockedStrategy
+  const item=current()
+  $('planStage').hidden=false
+  const changing=locked&&locked.id!==item.id
+  text('planStage',changing?'진행 중':'적용 중')
+  text('editStrategy',changing?'다음 전략 편집':item.id==='base'?'복제해서 편집':'전략 편집')
+  if(changing)message('다음 신규 조사부터 '+strategyLabel(item)+' 적용 · 진행 중인 조사와 종목은 기존 전략을 유지합니다.',false,'strategyInfo')
+  else if($('strategyInfo').textContent.startsWith('다음 신규 조사부터 '))message('',false,'strategyInfo')
+ }
+ async function readLibrary(){
+  loading=true
+  try{
+   const result=await api.postMessage({action:'read'})
+   if(result.error)throw Error(result.error)
+   library=result.library
+   message('',false,'strategyInfo')
+   if(data&&selectedView==='strategy')renderStrategy(data)
+  }catch(e){
+   library=null
+   $('editStrategy').disabled=true
+   message(e.message||'전략을 열 수 없습니다.',true,'strategyInfo')
+  }
+  finally{loading=false}
+ }
+ function switchScreen(mode,title){
+  text('planHeading',title)
+  $('planLibrary').hidden=mode!=='library'
+  form.hidden=mode!=='edit'
+  $('toGuide').hidden=form.hidden
+  $('comparison').hidden=mode==='edit'
+  $('planButtons').replaceChildren()
+  $('planBody').scrollTop=0
+  message()
+ }
+ function button(label,action,cls=''){
+  const el=node('button',label,cls)
+  el.onclick=()=>{if(!busy)action()}
+  $('planButtons').append(el)
+  return el
+ }
+ function describe(r){
+  const result={}
+  for(const [key,[label,options]] of Object.entries(groups))result[label]=r[key].map(x=>options[x]).join(' · ')
+  return {...result,'최대 보유 종목':(r.slots||1)+'개','투자 비중':r.allocation+'%','수익금 재투자':r.reinvest+'%','주당 매수 한도':'전일 종가 ±'+r.band+'%',
+   '손절가':rangeText(r.stopMin,r.stopMax)+' 아래','목표가':rangeText(r.targetMin,r.targetMax)+' 위','매수 대기':r.wait+'분',
+   '신규 조사 간격':r.pick+'분','보유 재검토 간격':r.review+'분','매수 후 대기':r.hold+'분','GPT 투자 지침':r.guide}
+ }
+ function compare(from,to,note){
+  text('compareNote',note)
+  const grid=$('compareGrid'),a=describe(from.rules),b=describe(to.rules)
+  const same=from.id===to.id
+  grid.classList.toggle('single',same)
+  grid.replaceChildren()
+  function add(label,l,r,cls=''){
+   const row=node('div','',cls)
+   row.append(node('b',label),node('span',l))
+   if(!same)row.append(node('span',r))
+   grid.append(row)
+  }
+  add('조건',strategyLabel(from),strategyLabel(to))
+  const changed=key=>a[key]!==b[key]
+  for(const key of Object.keys(a).sort((x,y)=>changed(y)-changed(x)))
+   add(key,a[key],b[key],changed(key)?'changed':'')
+ }
+ function option(value,label){return Object.assign(node('option',label),{value})}
+ function manage(item){
+  selected=item
+  switchScreen('library','전략 관리')
+  archived=inArchive(item)
+  const list=library.items.filter(x=>x.id===x.family&&inArchive(x)===archived)
+  const running=x=>library.parallel?.[x.id]===true
+  const inPool=x=>versions(x.family).some(running)
+  $('planFamily').replaceChildren(...list.map(x=>option(x.family,x.name+(x.family===current().family?' · 주 장부':inPool(x)?' · 비교 중':''))))
+  $('planFamily').value=item.family
+  $('planVersion').replaceChildren(...versions(item.family).reverse().map(x=>option(x.id,'v'+x.version+(x.id===library.selected?' · 주 장부':running(x)?' · 비교 중':''))))
+  $('planVersion').value=item.id
+  text('planArchiveList',archived?'전략 목록':'보관함 ('+library.archived.length+')')
+  $('planArchiveList').disabled=!library.archived.length
+  const active=current()
+  text('planHint','주 장부는 '+strategyLabel(active)+'입니다. '+(archived?'복원하면 다시 적용하거나 수정할 수 있습니다.':
+   running(item)?'선택한 버전은 독립 장부에서 비교 운용 중입니다. 편집하면 새 버전으로 저장됩니다.':
+   item.id===active.id?'다른 전략을 선택하거나 복제한 뒤 독립 장부로 비교할 수 있습니다.':
+   '비교 운용은 주 장부를 유지합니다. 적용 전 비교는 주 장부의 전략을 바꿀 때 사용하세요.'))
+  compare(active,item,item.id===active.id?'현재 적용 중인 매매 조건과 투자 지침입니다.':'왼쪽은 적용 중인 전략, 오른쪽은 선택한 버전입니다. 바뀌는 조건을 초록색으로 표시합니다.')
+  if(archived){
+   button('전략 복원',()=>send('restore'),'primary')
+   return
+  }
+  if(item.family!=='base'&&item.family!==active.family&&!inPool(item))button('전략 보관',()=>review('archive'),'link left')
+  button('복제해서 편집',()=>edit('copy'),item.id==='base'&&item.id===active.id?'primary':'')
+  if(item.id!=='base')button('새 버전 편집',()=>edit('save'))
+  if(library.items.length===1)button('예시 전략 3개 추가',()=>review('starters'))
+  if(running(item))button('비교 중지',()=>review('retire'))
+  else if(item.id!==active.id){
+   button('적용 전 비교',()=>review('apply'))
+   if(data?.mode!=='ended')button(library.parallel?.[item.id]===false?'비교 재개':'비교 운용',()=>review('join'),'primary')
+  }
+ }
+ $('planFamily').onchange=e=>{
+  const key=e.target.value
+  manage(key===current().family?current():versions(key).at(-1))
+ }
+ $('planVersion').onchange=e=>manage(byId(e.target.value))
+ $('planArchiveList').onclick=()=>manage(archived?current():versions(library.archived[0]).at(-1))
+ $('toGuide').onclick=()=>{$('draftGuide').focus();$('draftGuide').scrollIntoView({block:'center'})}
+ $('draftGuide').oninput=()=>text('guideCount',$('draftGuide').value.length+' / 1,500자')
+ function populate(r){
+  for(const input of form.querySelectorAll('input[type=checkbox]'))input.checked=r[input.name].includes(input.value)
+  for(const key of Object.keys(params))form.elements[key].value=r[key]??1
+  $('draftGuide').value=r.guide
+  $('draftGuide').oninput()
+ }
+ function edit(mode,resume=false){
+  operation=mode
+  switchScreen('edit',mode==='copy'?'전략 복제 및 편집':'새 버전 편집')
+  if(!resume){
+   const copying=mode==='copy'
+   $('draftName').value=copying?'':selected.name
+   $('draftName').readOnly=!copying
+   populate(selected.rules)
+  }
+  button('기본값 불러오기',()=>{populate(byId('base').rules);message('기본 전략의 조건과 지침을 불러왔습니다. 저장 전까지 기존 전략은 유지됩니다.')} ,'link left')
+  button('취소',()=>manage(selected))
+  button('저장 전 비교',()=>form.requestSubmit(),'primary')
+  if(mode==='copy'&&!resume)$('draftName').focus()
+ }
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const name=$('draftName').value.trim(),rules={}
+  if(!name)return message('전략 이름을 입력하세요.',true)
+  if(operation==='copy'&&library.items.some(x=>x.name.normalize().toLowerCase()===name.normalize().toLowerCase()))
+   return message('이미 있는 전략 이름입니다. 다른 이름을 입력하세요.',true)
+  const values=new FormData(form)
+  for(const [key,[label]] of Object.entries(groups)){
+   rules[key]=values.getAll(key)
+   if(!rules[key].length)return message(label+' 항목을 하나 이상 선택하세요.',true)
+  }
+  for(const [key,[label,min,max,unit]] of Object.entries(params)){
+   const input=form.elements[key]
+   if(!input.validity.valid){
+    input.focus()
+    return message(label+' 항목에 '+min+'~'+max+unit+' 범위의 정수를 입력하세요.',true)
+   }
+   rules[key]=input.valueAsNumber
+  }
+  if(rules.slots===1)delete rules.slots
+  if(rules.stopMin>rules.stopMax||rules.targetMin>rules.targetMax)return message('손절·익절 최솟값이 최댓값보다 큽니다.',true)
+  rules.guide=$('draftGuide').value.trim()
+  if(!rules.guide)return message('GPT 투자 지침을 입력하세요.',true)
+  draft={rules,name,version:operation==='copy'?'1.0':'1.'+versions(selected.family).length}
+  review(operation)
+ }
+ function review(action){
+  if(['join','retire','starters'].includes(action)){
+   const retiring=action==='retire',examples=action==='starters',resume=library.parallel?.[selected.id]===false
+   switchScreen('review',retiring?'비교 중지':examples?'예시 전략으로 동시 운용':resume?'비교 재개':'독립 장부로 비교 운용')
+   const note=retiring?'신규 종목 조사를 중지합니다. 진행 중인 조사와 매수 대기는 기존 기준을 따르며, 보유 종목은 매도까지 관리합니다. 기록과 잔액은 보존됩니다.':
+    (examples?'안정형·공격형·가치투자형을 각각 500,000원으로 시작합니다.':resume?'이전의 독립 장부와 잔액을 이어갑니다.':'선택한 전략에 가상 원금 500,000원을 따로 배정합니다.')+
+    ' 주 장부의 종료일과 GPT 조사 한도를 공유합니다. 조사 시점이 맞으면 자료를 공유하며, 추가 판단에 따라 토큰 사용량은 늘 수 있습니다.'
+   compare(current(),selected,note)
+   button('취소',()=>manage(selected))
+   button(retiring?'신규 조사 중지':resume?'기존 장부로 재개':'비교 시작',()=>send(action),'primary')
+  }else if(action==='archive'){
+   switchScreen('review','전략 보관')
+   compare(current(),selected,selected.name+'의 모든 버전을 보관합니다. 거래 내역은 유지되며 보관함에서 복원할 수 있습니다.')
+   button('취소',()=>manage(selected))
+   button('보관함으로 이동',()=>send(action),'primary')
+  }else if(action==='apply'){
+   switchScreen('review','주 장부 전략 변경 확인')
+   compare(current(),selected,'오른쪽 전략은 다음 신규 종목 조사부터 적용됩니다. 진행 중인 조사, 매수 대기와 보유 종목은 매도·취소까지 기존 전략을 따릅니다. 조사 횟수와 잔액은 초기화되지 않습니다.')
+   button('취소',()=>manage(selected))
+   button('다음 신규 조사부터 적용',()=>send(action),'primary')
+  }else{
+   switchScreen('review','저장할 조건 확인')
+   compare(selected,draft,'오른쪽 조건으로 저장합니다. 저장만으로는 운용 중인 전략이 바뀌지 않습니다.')
+   button('다시 편집',()=>edit(action,true))
+   button('전략 저장',()=>send(action),'primary')
+  }
+ }
+ async function send(action){
+  const request={action,id:selected.id,revision:library.revision}
+  if(action==='copy'||action==='save')Object.assign(request,{name:draft.name,rules:draft.rules})
+  busy=true
+  dialog.querySelectorAll('button,select').forEach(x=>x.disabled=true)
+  try{
+   const result=await api.postMessage(request)
+   if(result.error)throw Error(result.error)
+   library=result.library
+   if(data)render(data)
+   if(['join','retire','starters'].includes(action)){
+    dialog.close()
+    document.querySelector('nav [data-view="parallel"]').click()
+    message('설정 저장 완료 · '+(data.mode==='paused'?'운용을 재개하면 반영됩니다.':'장부 갱신을 기다리고 있습니다.'),false,'poolNotice')
+    return
+   }
+   if(action==='apply'){
+    dialog.close()
+    if(!data?.lockedStrategy||data.lockedStrategy.id===library.selected)
+     message(strategyLabel(current())+' · 다음 신규 조사에 적용됩니다.',false,'strategyInfo')
+    return
+   }
+   manage(action==='archive'?current():byId(result.id))
+   message(action==='archive'?'전략을 보관했습니다.':action==='restore'?'전략을 복원했습니다.':
+    strategyLabel(selected)+' 저장 완료 · 별도 50만 원으로 시작하려면 비교 운용을 선택하세요.')
+  }catch(e){
+   message(e.message||'전략을 저장하지 못했습니다.',true)
+  }finally{
+   busy=false
+   dialog.querySelectorAll('button,select').forEach(x=>x.disabled=false)
+   $('planArchiveList').disabled=!library.archived.length
+  }
+ }
+ async function openManager(direct,id){
+  if(loading||busy)return
+  await readLibrary()
+  if(!library||dialog.open)return
+  manage(byId(id)||current())
+  dialog.showModal()
+  if(direct)edit(selected.id==='base'?'copy':'save')
+ }
+ $('manageStrategies').onclick=()=>openManager(false)
+ $('editStrategy').onclick=()=>openManager(true)
+ $('managePool').onclick=()=>openManager(false)
+ $('addPool').onclick=()=>openManager(true)
+ $('planClose').onclick=()=>{if(!busy)dialog.close()}
+ dialog.oncancel=e=>{if(busy)e.preventDefault()}
+ return {current,refresh,manage:id=>openManager(false,id),parallel:()=>library?.parallel}
+})()
+</script>

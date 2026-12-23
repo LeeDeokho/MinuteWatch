@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MinuteWatch · 모의 운용</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#152d39;--sub:#576f79;--line:#dce6e8;--green:#006959;--mint:#e3f6ee}
+body{margin:0;background:#f3f7f7;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;letter-spacing:-.3px;font-variant-numeric:tabular-nums;word-break:keep-all}
+main,header>div{max-width:1140px;padding:0 26px;margin:auto}
+header{background:#102e39;color:white}
+header>div,.line,.tabs{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header>div,.line{justify-content:space-between}
+header>div{min-height:72px;padding-block:14px}
+.brand{font-size:21px;letter-spacing:-.9px;display:flex;align-items:center;gap:11px}
+.brand svg{width:30px;height:30px}
+header span{color:#adeada;font-size:14px}
+main{padding-block:23px}
+small,.muted,footer{font-size:13px;color:var(--sub)}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:19px}h2{font-size:17px}h3{font-size:15px}
+p{margin-top:8px;overflow-wrap:anywhere}
+section{background:white;border:1px solid var(--line);border-radius:16px;padding:22px 24px;min-width:0}
+.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px}
+.hero{background:linear-gradient(115deg,#fff 48%,#f2fcf8)}
+#equity{font-size:clamp(29px,4vw,40px);font-weight:700;letter-spacing:-1.4px;margin-right:12px}
+#gain{font-weight:650}
+#status{background:#e3eeef;border-radius:10px;padding:12px 16px;margin-top:15px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#status b{font-size:14px}
+#status small{margin-left:auto}
+#status.lost{background:#ffe9d1;color:#803e0d}
+#schedule{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;background:white;border:1px solid var(--line);border-radius:10px;margin-top:8px;padding:11px 16px;font-size:13px}
+#schedule b{color:var(--green);margin-right:7px}
+#schedule small{font-weight:600}
+#guardNote{color:var(--green);font-weight:600}
+.badge{padding:4px 9px;display:inline-block;border-radius:6px;font-size:13px;font-weight:650;background:var(--mint);color:var(--green)}
+dl{margin-top:14px;display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+.hero dl{grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:15px}
+dt,th{font-weight:500;color:var(--sub);font-size:13px}
+dd{font-weight:650;font-size:17px;margin-top:2px}
+.plus{color:#c13e34}.minus{color:#1861be}
+#summary{margin-top:12px;font-weight:650;font-size:18px;overflow-wrap:anywhere}
+#chart{display:block;width:100%;height:92px;margin-block:12px 4px}
+#decision{margin-top:12px;color:var(--green);font-weight:650}
+#links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+a{color:var(--green);text-underline-offset:4px;font-size:13px}
+#activity{margin:16px 0;padding-inline:0;overflow:hidden}
+#activity>.line{padding:0 24px 16px}
+.tabs{gap:4px}
+button{border:0;font:inherit;background:#f1f5f6;color:var(--sub);border-radius:8px;font-size:13px;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#16534e}
+.scroll{overflow:auto;max-height:430px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #edf2f3;padding:12px}
+th{background:#f6f9fa;position:sticky;top:0}
+th:first-child,td:first-child{padding-left:24px;color:var(--sub)}
+th:last-child,td:last-child{padding-right:24px}
+:is(th,td):nth-child(-n+4){text-align:left}
+td:nth-child(4){max-width:350px;min-width:190px;white-space:normal;overflow-wrap:anywhere}
+#empty{text-align:center;padding:15px}
+footer{padding-bottom:16px}
+[hidden]{display:none!important}
+nav{display:flex;gap:5px;overflow:auto;margin:16px 0;border-bottom:1px solid #d3e1e3}
+nav button{padding:10px 16px 11px;background:transparent;border-radius:0;white-space:nowrap;font-weight:600;font-size:14px}
+nav button[aria-pressed=true]{background:transparent;color:var(--green);box-shadow:inset 0 -3px var(--green)}
+nav button:hover{background:#e6f1f0}
+.panel section{margin:0 0 16px}
+.panel .layout{grid-template-columns:1fr 1fr;margin:0}
+.panel .tiles{grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:10px}
+.tiles dd{font-size:20px}
+.panel .scroll{margin:16px -24px -16px}
+.panel td:nth-child(4){min-width:0}
+.panel .numeric :is(td,th):nth-child(n+3){text-align:right}
+.panel td small{display:block;margin-top:3px}
+.panel b{font-weight:650}
+.panel select{border:1px solid #c5d9d8;border-radius:8px;padding:6px 12px;color:var(--green);background:white;font:inherit}
+.window{display:flex;align-items:center;gap:18px;margin-top:14px;flex-wrap:wrap}
+.window strong{font-size:22px;color:var(--green)}
+progress{appearance:none;width:160px;height:8px;border:none;border-radius:8px;overflow:hidden;background:#dce9eb}
+progress::-webkit-progress-bar{background:#dce9eb}
+progress::-webkit-progress-value{background:#09957d}
+.entry{display:grid;grid-template-columns:64px 1fr;gap:8px;padding-block:14px;border-top:1px solid var(--line)}
+.entry p{font-size:14px;margin-top:5px}
+#journal{margin-top:18px}
+#notice{padding:10px 12px;border-radius:8px;background:#fff0d8;color:#8d4a0a;font-size:13px}
+#strategy section{padding-block:14px}
+#strategy .hero{margin-bottom:10px}
+#strategy h2{font-size:20px;letter-spacing:-.7px}
+#strategyState{overflow-wrap:anywhere}
+#strategy .muted{margin-top:4px}
+#strategy .levels{margin-top:10px;padding-top:10px}
+.levels>div+div{border-left:1px solid var(--line);padding-left:24px}
+.levels dd{font-size:20px}
+.levels dd small{display:block;font-weight:500}
+.steps{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.steps h3{display:flex;gap:8px;align-items:center}
+.steps h3 span{font-size:12px;background:var(--mint);color:var(--green);border-radius:50%;display:grid;place-items:center;width:25px;height:25px}
+.steps li:not(:last-child) h3::after{content:"";height:1px;background:var(--line);flex:1;margin-left:6px}
+.steps p,#strategy details p{font-size:14px;line-height:1.55;color:#435d68;margin-top:6px}
+#strategy details{border-top:1px solid var(--line)}
+#strategy details:last-child{margin-bottom:-8px}
+#strategy summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600;padding:7px 2px;list-style:none}
+#strategy summary::-webkit-details-marker{display:none}
+#strategy summary::after{content:"";width:6px;height:6px;flex-shrink:0;border:solid var(--sub);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 3px auto}
+#strategy details[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+#strategy summary:hover{color:var(--green)}
+#strategy summary small{font-weight:500;color:var(--green)}
+#strategy details p{margin:0 0 10px}
+#strategy details p:last-child{margin-bottom:16px}
+@media(max-width:850px){nav button{padding-inline:10px}.panel .tiles{grid-template-columns:1fr 1fr}.panel .layout{grid-template-columns:1fr;gap:0}.panel .scroll{margin-inline:-16px}}
+@media(max-width:780px){.layout{grid-template-columns:1fr;gap:12px}main,header>div{padding-inline:14px}section{padding:16px}#activity>.line{padding-inline:16px}#status small{margin-left:0}.hero dl{grid-template-columns:1fr 1fr}dd{font-size:15px}}
+@media(max-width:780px){
+ nav{gap:1px}nav button{padding-inline:8px;font-size:13px}
+ .hero .levels{grid-template-columns:repeat(3,1fr)}.levels>div+div{padding-left:12px}.levels dd{font-size:16px}
+ .steps{gap:14px}.steps p{font-size:13px}
+}
+@media(max-width:610px){
+ nav{flex-wrap:wrap}
+ .steps,.hero .levels{grid-template-columns:1fr}
+ .levels>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline}
+ .levels>div+div{padding-left:0;border:0}.levels dd{text-align:right}
+ #strategy summary{display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+ #strategy summary small{grid-column:1}
+ #strategy summary::after{grid-column:2;grid-row:1}
+}
+#parallel .line{gap:8px}
+#parallel .emphasis{background:var(--green);color:white;font-weight:600}
+#parallel .info{display:flex;flex-wrap:wrap;gap:5px 20px;align-items:center;padding:12px 16px;background:#e3eeef;border-radius:12px;margin:14px 0 16px}
+#parallel .info strong{color:var(--green)}
+#parallel .info span{font-size:13px;color:#385460}
+#portfolioList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+#portfolioList button{padding:15px 16px;background:white;border:1px solid var(--line);border-radius:14px;text-align:left;color:var(--ink);display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:8px}
+#portfolioList button:hover{border-color:#5baa97}
+#portfolioList button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--green);border-color:var(--green);background:#f1fcf7}
+#portfolioList .bookName{font-size:15px;font-weight:650;overflow-wrap:anywhere}
+#portfolioList .amount{font-size:22px;font-weight:700;letter-spacing:-.8px}
+#portfolioList .bookTail{margin-top:auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:12px;color:var(--sub);border-top:1px solid var(--line);padding-top:9px;overflow-wrap:anywhere}
+#portfolioList .badge{font-size:11px;padding:3px 6px}
+#parallel .muted{margin-top:5px}
+#parallel #metricsLine{display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:12px;border-bottom:1px solid var(--line)}
+#parallel .selection{overflow-wrap:anywhere}
+#parallel #compareLinks{display:flex;gap:12px;flex-wrap:wrap}
+#compareResearch{margin:10px 0;font-size:14px}
+#compareResearch summary{cursor:pointer;color:var(--green);font-weight:600}
+#parallel #compareLog td:nth-child(4){min-width:170px;white-space:normal}
+@media(max-width:930px){#portfolioList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){nav{flex-wrap:wrap}#parallel #metricsLine{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){#portfolioList{grid-template-columns:1fr}}
+nav{flex-wrap:wrap}
+nav button{font-size:14px;padding-inline:10px}
+#reviewList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(228px,100%),1fr));gap:10px;max-height:255px;overflow:auto;padding:3px}
+#reviewList button{text-align:left;padding:13px 15px;border:1px solid var(--line);background:white;min-width:0;color:var(--ink);font-size:15px}
+#reviewList button[aria-pressed=true],#historyRows [aria-pressed=true]{background:#eaf7f2;color:#005747;border-color:#258672}
+#reviewList small{display:block;margin-top:5px}
+#reviewList b{overflow-wrap:anywhere}
+#review h3{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+#review #reviewTitle{overflow-wrap:anywhere}
+#reviewProfit:empty{display:none}
+#review #statementWrap :is(td,th):not(:first-child){text-align:right}
+#historyForm{margin-top:20px;align-items:end;justify-content:start}
+#historyForm label{display:grid;gap:6px;font-size:13px;color:var(--sub)}
+#historyForm :is(input,select,button){height:39px;border:1px solid #c5d9d8;border-radius:9px;font:inherit;font-size:14px}
+#historyForm input{width:130px;padding-inline:10px;text-transform:uppercase}
+#historyForm button{background:var(--green);color:white;padding-inline:20px;font-weight:600}
+#historyStart:disabled{opacity:.55}
+#historyRows button{border:1px solid transparent;white-space:normal;min-width:125px}
+#historyRows td:nth-child(4){text-align:right}
+#historyRows svg{display:block}
+.holding{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+</style>
+</head>
+<body>
+<header><div><b class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="#83e0c4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M6 19h5l3-9 4 13 3-8h5"/></svg>MinuteWatch</b><span>모의 투자 전용　·　실계좌 미연결</span></div></header>
+<main>
+<div class="line"><h1 id="title">모의 포트폴리오</h1><small id="duration"></small></div>
+<div id="status" role="status"><b id="state">장부를 불러오는 중</b><small id="time"></small></div>
+<div id="schedule" hidden title="정규장 기준 예상 시각입니다. 실제 개장 여부와 시세를 확인한 뒤 조사합니다.">
+<small>주 장부 다음 조사 · 한국 시각</small>
+<span><b>한국</b><span id="nextKR"></span></span>
+<span><b>미국</b><span id="nextUS"></span></span>
+</div>
+<p id="notice" hidden></p>
+<nav aria-label="대시보드">
+<button data-view="home" aria-pressed="true">포트폴리오</button>
+<button data-view="strategy" aria-pressed="false" aria-controls="strategy">투자 전략</button>
+<button data-view="parallel" aria-pressed="false" aria-controls="parallel">전략 비교</button>
+<button data-view="review" aria-pressed="false">기업 분석 · 복기</button>
+<button data-view="backtest" aria-pressed="false">백테스트</button>
+<button data-view="performance" aria-pressed="false">성과 · 시장 비교</button>
+<button data-view="cost" aria-pressed="false">GPT 사용량</button>
+<button data-view="watch" aria-pressed="false">미매수 종목</button>
+<button data-view="daily" aria-pressed="false">일일 보고서</button>
+</nav>
+<div id="home">
+<div class="layout">
+<section class="hero">
+<div class="line"><h2 id="portfolioTitle">총 평가자산</h2><span class="badge" id="mode"></span></div>
+<span id="equity">—</span><span id="gain"></span>
+<dl id="money"></dl>
+</section>
+<section>
+<div class="line"><h2>실현 손익 반영 잔액</h2><small id="count"></small></div>
+<svg id="chart" viewBox="0 0 400 92" preserveAspectRatio="none" role="img" aria-label="가상 매도 완료 순서별 잔액 변화">
+<defs><linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3abc99" stop-opacity=".3"/><stop offset="1" stop-color="#3abc99" stop-opacity="0"/></linearGradient></defs>
+<path id="area" fill="url(#fade)"/><path id="ref" stroke="#a7bfb7" stroke-dasharray="4 4"/><path id="curve" fill="none" stroke="#00826b" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+</svg>
+<div class="line"><small>시작 500,000원</small><b id="balance"></b></div>
+<p class="muted">매도 비용과 실현 손익을 반영한 잔액입니다. 다음 매수 금액은 투자 비중과 수익금 재투자율에 따라 달라집니다.</p>
+</section>
+<section>
+<div class="line"><h2>진행 종목</h2><span id="position" class="badge"></span></div>
+<div id="summary"></div><dl id="terms"></dl><p id="mark" class="muted"></p><div id="moreHoldings"></div>
+</section>
+<section>
+<div class="line"><h2 id="research">최근 GPT 판단</h2><small id="quota"></small></div>
+<div id="decision"></div><p id="why"></p><p id="risk" class="muted"></p><div id="links"></div>
+<p class="muted" id="usage"></p>
+</section>
+</div>
+<section id="activity">
+<div class="line"><h2>운용 기록</h2><div class="tabs"><button aria-pressed="true" id="all">전체</button><button aria-pressed="false" id="trades">가상 체결</button></div></div>
+<div class="scroll"><table>
+<thead><tr><th>한국 시각</th><th>구분</th><th>종목</th><th>판단 근거</th><th>수량</th><th>체결가</th><th>실현 손익</th><th>현금 잔액</th></tr></thead><tbody id="log"></tbody></table></div>
+<p id="empty" class="muted" hidden>아직 체결된 가상 거래가 없습니다.</p>
+</section>
+</div>
+<div class="panel" id="strategy" hidden>
+<div class="line" id="strategyTools" style="margin-bottom:12px">
+<div class="line"><strong id="planName">기본 전략 v1.0</strong><span class="badge" id="planStage" hidden></span></div>
+<div class="line" id="strategyActions" hidden>
+<button id="manageStrategies">전략 관리</button>
+<button id="editStrategy" style="background:var(--green);color:white;font-weight:600">복제해서 편집</button>
+</div>
+</div>
+<p id="strategyInfo" role="status" hidden></p>
+<div id="strategyOverview">
+<section class="hero">
+<div class="line"><h2 id="slotTitle">저평가주 한 종목에 집중 투자</h2><span class="badge" id="strategyState" hidden></span></div>
+<p class="muted"><span id="investMarkets">한국·미국</span> 정규장　·　원금 <span id="strategySeed">500,000원</span>　·　60일 운용　·　<span id="capitalRule">매도 후 잔액 전액 재투자</span></p>
+<dl class="levels">
+<div><dt>주당 매수 한도</dt><dd><span id="buyRange">전일 종가 ±5% 이내</span><small id="planLimit"></small></dd></div>
+<div><dt>손절가 · 매수 한도 기준</dt><dd class="minus"><span id="stopRange">1~10% 아래</span><small id="planStop"></small></dd></div>
+<div><dt>목표가 · 매수 한도 기준</dt><dd class="plus"><span id="targetRange">1~25% 위</span><small id="planTarget"></small></dd></div>
+</dl>
+</section>
+<section>
+<ol class="steps">
+<li><h3><span aria-hidden="true">1</span>GPT 종목 선정</h3>
+<p>공시와 기사에서 <span id="tradeBasis">실적 개선이나 가치 회복</span>의 근거를 찾습니다. 운용 기간 내 주가에 영향을 줄 확정 일정이 없으면 관망합니다.</p></li>
+<li><h3><span aria-hidden="true">2</span>자동 매수</h3>
+<p><span id="waitBuy">30분</span> 안에 GPT가 정한 한도 이하로 살 수 있으면 배정 금액 안에서 비용을 포함해 최대 수량을 삽니다. 조건이 맞지 않으면 현금을 유지합니다.</p></li>
+<li><h3><span aria-hidden="true">3</span>전량 매도와 재투자</h3>
+<p>약 1분마다 시세를 확인합니다. 목표가·손절가에 도달하거나 GPT가 매도를 결정하면 전량을 팔고 <span id="reinvestRule">비용을 뺀 잔액을 재투자합니다.</span></p></li>
+</ol>
+<details id="appliedGuide" hidden>
+<summary>GPT 투자 지침<small id="guideName"></small></summary>
+<p style="white-space:pre-wrap" id="guideText"></p>
+</details>
+<details>
+<summary>GPT 조사 주기와 한도<small id="strategyBudget"></small></summary>
+<p><b>신규 후보</b>　시장별로 직전 조사 후 최소 <span id="pickTime">90분</span> 간격으로 <span id="scopeRule">대형주 → 중형주 → 소형주 순서로</span> 조사합니다. 적합한 종목이 없으면 매수하지 않습니다.</p>
+<p><b>보유 종목</b>　<span id="reviewRule">매수 후 1시간과 직전 조사 후 2시간이 모두 지나면</span> 재검토할 수 있습니다. 공시와 독립 기사에서 매수 근거가 약해졌다고 판단하면 다음 유효 시세에 매도합니다.</p>
+<p>한국 날짜 기준으로 시장마다 후보 조사와 보유 재검토는 각각 하루 최대 3회입니다. 실패와 중단도 합산 한도에 포함합니다. <span id="strategyGuard"></span></p>
+</details>
+<details>
+<summary>종목 선정과 매수 조건<small>적정가 · 거래대금 · 매수 취소</small></summary>
+<p><b>기업가치</b>　GPT는 실적, 현금흐름, 부채와 동종 기업 또는 과거 평가를 비교합니다. 전일 종가와 매수 한도가 모두 추정 적정가 하한보다 낮고, 목표가는 상한 이하여야 합니다.</p>
+<p><b>가격과 유동성</b>　직전 거래일 기준으로 한국은 종가 1,000원 이상, 추정 거래대금 10억 원 이상이어야 합니다. 미국은 각각 5달러와 100만 달러 이상입니다. 거래대금은 종가에 거래량을 곱해 추정합니다.</p>
+<p><b>조사 제외</b>　GPT는 ETF, 우선주, 레버리지 상품, 분할 예정 종목을 제외합니다.</p>
+<p><b>매수 취소</b>　매수 전에 손절가 이하로 떨어지거나 <span id="waitCancel">30분</span>이 지나면 취소합니다. 한국 날짜 기준으로 매도 당일에는 같은 종목을 다시 사지 않습니다.</p>
+</details>
+<details>
+<summary>모의 체결과 비용<small>수수료 · 환율 · 운용 종료</small></summary>
+<p><b>체결</b>　보유 현금으로만 1주 단위로 거래합니다. 20분을 초과한 시세와 환율은 제외합니다. 시세 지연과 가격 급변으로 목표가·손절가와 모의 체결가는 다를 수 있습니다.</p>
+<p><b>비용 가정</b>　매수·매도 때마다 시세를 0.05%씩 불리하게 조정하고 거래비용 0.1%를 반영합니다. 국내 매도 시 0.2%, 미국 매수·매도 시 각각 환전 비용 0.2%를 추가합니다.</p>
+<p><b>운용 종료</b>　60일이 지나면 신규 매수를 멈추고, 보유 종목은 다음 유효한 정규장 시세에 전량 매도합니다.</p>
+</details>
+</section>
+</div>
+<section id="versionResults" hidden>
+<h2>주 장부의 전략 버전별 실현 성과</h2>
+<p class="muted">한 장부에서 각 버전으로 매수해 전량 매도한 거래만 집계합니다. 평균 수익률은 비용을 뺀 거래별 수익률의 단순 평균입니다. 운용 시기와 투입 금액이 다를 수 있습니다.</p>
+<div class="scroll"><table class="numeric"><thead><tr><th>전략</th><th>조사</th><th>매도</th><th>승률</th><th>평균 수익률</th><th>실현 순손익</th></tr></thead><tbody id="strategyResults"></tbody></table></div>
+</section>
+</div>
+<div class="panel" id="parallel" hidden>
+<div class="line">
+<h2>전략별 모의투자</h2>
+<div class="line" id="poolControls" hidden><button id="managePool">전략 관리</button><button id="addPool" class="emphasis">비교 전략 추가</button></div>
+</div>
+<p class="muted">장부마다 원금 500,000원으로 시작합니다. 현금과 보유 종목은 독립적으로 관리하며, 수익률은 각 장부의 시작일부터 계산합니다.</p>
+<div class="info"><strong id="poolCount"></strong><span id="poolSharing"></span><span id="poolCalls"></span></div>
+<p id="poolNotice" class="muted" role="status" hidden></p>
+<div id="portfolioList" aria-label="상세 내역을 볼 장부 선택"></div>
+<section class="selection">
+<div class="line"><h2 id="compareName"></h2><button id="compareSettings" hidden>조건 · 운용 관리</button></div>
+<p class="muted" id="comparePeriod"></p>
+<dl id="metricsLine"></dl>
+<p id="comparePosition"></p>
+<p class="muted" id="compareLevels"></p><div id="sideHoldings"></div>
+<p id="compareDecision"></p>
+<p class="muted" id="compareReason"></p>
+<details id="compareResearch" hidden>
+<summary>기업 조사 자료와 출처</summary>
+<div id="compareFacts"></div>
+<div id="compareLinks"></div>
+</details>
+<p class="muted" id="compareSchedule"></p>
+</section>
+<section><h2>선택한 장부의 운용 기록</h2>
+<div class="scroll"><table><thead><tr><th>한국 시각</th><th>구분</th><th>종목</th><th>근거</th><th>수량</th><th>체결가</th><th>순손익</th><th>잔액</th></tr></thead><tbody id="compareLog"></tbody></table></div></section>
+<p class="muted">같은 시장에서 조사 시점이 맞으면 GPT 요청을 묶습니다. 같은 규모의 신규 후보나 같은 보유 종목은 공시·기사·적정가를 공유하고, 장부별 지침에 따라 판단합니다. 요청당 토큰 수는 달라질 수 있습니다.</p>
+</div>
+<div class="panel" id="review" hidden>
+<section class="hero">
+<div class="line"><h2>기업 분석과 GPT 판단 복기</h2><div class="tabs">
+<select id="reviewBook" aria-label="복기 장부"></select>
+<select id="reviewAction" aria-label="투자 판단 필터"><option value="">모든 판단</option><option>매수</option><option>매도</option><option>보유</option><option>관망</option></select></div></div>
+<dl class="tiles" id="reviewStats"></dl>
+<p id="reviewEmpty" class="muted">선택한 조건의 판단이 없습니다. 모의 조사 결과가 쌓이면 여기에 표시됩니다.</p>
+<div id="reviewList" aria-label="복기할 판단 선택"></div>
+</section>
+<div id="reviewDetail" hidden>
+<div class="layout">
+<section><div class="line"><h2 id="reviewTitle"></h2><span class="badge" id="reviewBadge"></span></div>
+<p class="muted" id="reviewWhen"></p><p id="reviewText"></p><p class="muted" id="reviewNote"></p>
+<h3>이후 결과</h3><p id="reviewVerdict"></p><dl id="reviewProfit"></dl><p class="muted" id="reviewLimit"></p></section>
+<section><div class="line"><h2>적정가 계산 검증</h2><span class="badge" id="mathStatus"></span></div>
+<p id="mathDetail"></p><p class="muted" id="mathAssumptions"></p>
+<h3>공시 원문 대조</h3><p id="filingStatus"></p>
+<p class="muted">산식 일치는 입력한 가정의 타당성이나 미래 수익을 보증하지 않습니다. 원문 대조는 종목 코드와 명시된 인용 문구만 검사합니다.</p></section>
+</div>
+<section><div class="line"><h2>연간 재무제표 주요 항목</h2><small id="statementSource"></small></div>
+<p class="muted" id="statementMessage"></p>
+<div class="scroll" id="statementWrap"><table class="numeric"><thead><tr id="statementCols"></tr></thead><tbody id="statementRows"></tbody></table></div></section>
+</div></div>
+<div class="panel" id="backtest" hidden>
+<section class="hero"><div class="line"><h2>과거 시세로 매매 조건 비교</h2><span class="badge">가상 원금 50만 원씩 · GPT 사용 없음</span></div>
+<p class="muted">선택한 한 종목에서 공통 진입 신호를 적용합니다. 과거 GPT의 종목 선택이나 공시 판단은 재현하지 않습니다. 모의 장부와 별도로 계산합니다.</p>
+<form id="historyForm" class="line">
+<label>거래소<select id="historyVenue"><option>KOSPI</option><option>KOSDAQ</option><option>NASDAQ</option><option>NYSE</option><option>AMEX</option></select></label>
+<label>종목 코드<input id="historySymbol" required maxlength="19" placeholder="예시 005930" autocomplete="off"></label>
+<label>기간<select id="historySessions"><option value="63">63거래일</option><option value="126" selected>126거래일</option><option value="252">252거래일</option></select></label>
+<label>전일 종가 신호<select id="historySignal"><option value="dip">20일 평균보다 3% 이상 낮음</option><option value="trend">20일 평균보다 3% 이상 높음</option></select></label>
+<button id="historyStart" type="submit">백테스트 실행</button></form>
+<p class="muted" role="status" id="historyStatus"></p>
+</section>
+<section id="historyResults" hidden><div class="line"><h2 id="historyTitle"></h2><small id="historyDates"></small></div>
+<div class="scroll"><table class="numeric"><thead><tr><th>전략 버전</th><th>잔액 추이</th><th>종료 잔액</th><th>수익률</th><th>최대 낙폭</th><th>매도</th><th>승률</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+</section>
+<section id="historyLedger" hidden><h2 id="historySelection"></h2>
+<div class="scroll"><table><thead><tr><th>매수일</th><th>매도일</th><th>매도가 결정 사유</th><th>수량</th><th>매수가</th><th>매도가</th><th>순손익</th></tr></thead><tbody id="historyTrades"></tbody></table></div></section>
+<section><h2>비교 기준</h2>
+<p>보관하지 않은 해당 시장의 모든 버전을 같은 일봉으로 비교합니다. 전일 거래대금과 가격 하한을 통과하면 다음 시초가에 매수를 시도합니다. 전략의 가격 범위·종목당 한도·재투자율, 손절·익절 범위의 중간값을 적용합니다.</p>
+<p class="muted">일봉 안에서 두 기준가에 모두 닿으면 손절을 우선합니다. 시초가에 기준을 넘으면 시초가로, 마지막 날에는 남은 수량을 종가로 정리합니다. 모의 비용과 슬리피지, 미국은 2~7일 전 확인된 환율을 반영합니다. 배당 및 장중 조사 간격은 제외합니다. 최대 낙폭은 일별 평가액 기준입니다.</p>
+</section></div>
+<div class="panel" id="performance" hidden>
+<section class="hero"><div class="line"><h2>주 장부 매매 성과</h2><span class="badge" id="finished"></span></div>
+<dl class="tiles" id="metrics"></dl><p class="muted">평균 수익률은 매도한 거래별 순손익을 매수 비용으로 나눈 값의 단순 평균입니다. 최대 낙폭은 매수 이후 관측한 평가자산의 고점 대비 최대 하락률입니다.</p></section>
+<section><h2>시장 대비 수익률</h2><p class="muted">각 지수의 첫 관측 시점부터 같은 기간의 모의 자산과 비교합니다. S&amp;P 500에는 원달러 환율 변동을 반영합니다. 배당은 제외합니다.</p>
+<div class="scroll"><table class="numeric"><thead><tr><th>지수</th><th>비교 시작 · 한국 시각</th><th>지수 등락</th><th>지수 원화 수익률</th><th>모의 수익률</th><th>차이</th></tr></thead><tbody id="bench"></tbody></table></div></section>
+<section><h2>일별 자산 추이</h2><div class="scroll"><table class="numeric"><thead><tr><th>한국 날짜</th><th>평가자산</th><th>전 기록일 대비</th><th>실현 순손익</th><th>누적 수익률</th></tr></thead><tbody id="dailyEquity"></tbody></table></div></section>
+</div>
+<div class="panel" id="cost" hidden>
+<section class="hero"><div class="line"><h2>ChatGPT 계정 잔여량</h2><a target="_blank" rel="noopener noreferrer" href="https://chatgpt.com/codex/settings/usage">계정 사용량 열기 ↗</a></div>
+<div id="windows"></div><p id="guardNote" class="muted"></p><p class="muted" id="quotaNote"></p></section>
+<section><div class="line"><h2>전체 장부 조사 집계</h2><small id="budget"></small></div>
+<p class="muted" id="budgetHelp"></p>
+<div class="scroll"><table class="numeric"><thead><tr><th>기간</th><th>시도</th><th>응답</th><th>실패</th><th>중단</th><th>체결 전환율</th><th>측정 건수</th><th>입력</th><th>캐시 포함분</th><th>출력</th></tr></thead><tbody id="totals"></tbody></table></div></section>
+<section><h2>조사별 토큰</h2><p class="muted">캐시는 입력에 포함됩니다. 합계는 측정된 조사만 반영합니다. 전환율은 전체 조사 중 가상 매수 또는 GPT 매도로 이어진 비율입니다.</p>
+<div class="scroll"><table class="numeric"><thead><tr><th>한국 시각</th><th>조사</th><th>결과</th><th>체결</th><th>입력</th><th>캐시 포함분</th><th>출력</th></tr></thead><tbody id="tokenRows"></tbody></table></div><p id="noAttempts" class="muted">아직 조사 기록이 없습니다.</p></section>
+</div>
+<div class="panel" id="watch" hidden>
+<section><div class="line"><h2>매수하지 않은 종목의 이후 주가</h2><span class="badge" id="watchCount"></span></div>
+<p class="muted">관망·보류·취소 이후 처음 확인한 정규장 가격부터 7일간 추적합니다. 현지 통화 기준이며 거래 비용과 환율을 제외합니다. 매매 판단에는 사용하지 않습니다.</p>
+<div class="scroll"><table class="numeric"><thead><tr><th>판단 시각</th><th>종목</th><th>판단</th><th>첫 관측가</th><th>최근 관측가</th><th>등락률</th></tr></thead><tbody id="missed"></tbody></table></div>
+<p class="muted" id="noWatch">특정 기업을 조사하고 매수하지 않은 경우 여기에 표시됩니다.</p></section>
+</div>
+<div class="panel" id="daily" hidden>
+<section class="hero"><div class="line"><h2>주 장부 일일 운용 보고서</h2><select id="datePicker" aria-label="한국 날짜 선택"></select></div>
+<dl class="tiles" id="dayMoney"></dl><dl class="tiles" id="dayUsage"></dl><p class="muted" id="dayTokens"></p></section>
+<section><h2>판단과 거래 내역</h2><div id="journal"></div></section>
+</div>
+<footer>공개 시세는 지연될 수 있습니다. 평가자산은 마지막 확인 시세로 매도 비용까지 가정한 추정치입니다. 기기를 끄거나 잠자기에 들어가면 모의 운용이 멈춥니다.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const text=(id,t)=>$(id).textContent=t
+const won=v=>v.toLocaleString('ko-KR')+'원'
+const net=v=>(v>0?'+':'')+won(v)
+const tone=v=>v>0?'plus':v<0?'minus':''
+const when=t=>new Date(t*1000+32400000).toISOString().slice(5,16).replace('T',' ')
+const price=(x,m)=>m==='US'?'$'+Number(x).toLocaleString('en-US',{minimumFractionDigits:2}):won(Number(x))
+const positionLabel=a=>!a?'현금 보유':a.exit_at?'매도 대기':a.qty?'보유 중':'매수 대기'
+const dailyBudget=s=>s.limits===null?'한도 확인 필요 · 조사 중단':'하루 한도　한국 '+(s.limits?.KR??6)+'회 · 미국 '+(s.limits?.US??6)+'회'
+function node(tag,t,cls=''){const el=document.createElement(tag);el.textContent=t;el.className=cls;return el}
+function fields(id,items){
+ $(id).replaceChildren()
+ for(const [k,v,cls] of items){
+  const div=node('div','');div.append(node('dt',k),node('dd',v,cls));$(id).append(div)
+ }
+}
+let data,onlyTrades=false
+function rows(){
+ const log=$('log')
+ log.replaceChildren()
+ for(const e of [...data.events].reverse()){
+  if(onlyTrades&&!e.qty)continue
+  const row=node('tr','')
+  for(const v of [when(e.at),e.kind,e.symbol||'—',e.reason,e.qty?e.qty+'주':'—',e.qty?price(e.px,e.market):'—'])row.append(node('td',v))
+  if(e.kind!=='시작')row.children[3].append(node('p',e.strategyLabel||'기본 전략 v1.0','muted'))
+  if(e.tokens?.input_tokens!=null)row.children[3].append(node('p',tokens(e.tokens),'muted'))
+  row.append(node('td',e.net==null?'—':net(e.net),tone(e.net)),node('td',won(e.cash)))
+  log.append(row)
+ }
+ $('empty').hidden=Boolean(log.children.length)
+}
+const tokens=t=>'입력 '+t.input_tokens.toLocaleString('ko-KR')+' (캐시 '+t.cached_input_tokens.toLocaleString('ko-KR')+' 포함) · 출력 '+t.output_tokens.toLocaleString('ko-KR')+' 토큰'
+for(const id of ['trades','all'])$(id).onclick=()=>{
+ onlyTrades=id==='trades'
+ $('all').setAttribute('aria-pressed',!onlyTrades)
+ $('trades').setAttribute('aria-pressed',onlyTrades)
+ if(data)rows()
+}
+const fmt=n=>n==null?'—':n.toLocaleString('ko-KR')
+const pct=(n,sign=false)=>n==null?'—':(sign&&n>0?'+':'')+n.toFixed(2)+'%'
+const duration=s=>s==null?'—':s<60?s+'초':(s>=3600?Math.floor(s/3600)+'시간 ':'')+Math.floor(s%3600/60)+'분'
+const fraction=u=>u.total?u.converted+'/'+u.total+' · '+pct(u.converted*100/u.total):'—'
+const tokenCells=t=>['input_tokens','cached_input_tokens','output_tokens'].map(k=>fmt(t?.[k]))
+const sub=(a,b)=>{const el=node('span',a);el.append(node('small',b));return el}
+const change=(v,unit='%')=>node('b',(v>0?'+':'')+v.toFixed(2)+unit,tone(v))
+function table(id,items){
+ $(id).replaceChildren(...items.map(cells=>{
+  const row=node('tr','')
+  for(const value of cells){
+   const cell=node('td','');cell.append(value);row.append(cell)
+  }
+  return row
+ }))
+}
+let selectedView='home',pickedDay=''
+for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{
+ selectedView=button.dataset.view
+ for(const b of document.querySelectorAll('nav button')){
+  b.setAttribute('aria-pressed',b===button)
+  $(b.dataset.view).hidden=b!==button
+ }
+ if(data)renderPanel(data)
+ window.scrollTo(0,0)
+}
+$('datePicker').onchange=e=>{pickedDay=e.target.value;renderPanel(data)}
+const strategyLabel=item=>item.name+' v'+item.version
+const marketName={KR:'한국',US:'미국'},scopeName={large:'대형주',medium:'중형주',small:'소형주'}
+const rangeText=(low,high)=>(low===high?low:low+'~'+high)+'%'
+function showRules(plan){
+ const r=plan.rules
+ text('slotTitle',(r.slots||1)>1?'저평가주 최대 '+r.slots+'종목 분산 투자':'저평가주 한 종목에 집중 투자')
+ text('planName',strategyLabel(plan))
+ text('investMarkets',r.markets.map(m=>marketName[m]).join('·'))
+ text('capitalRule','투자 비중 '+r.allocation+'% · 수익금 '+r.reinvest+'% 재투자')
+ text('buyRange',r.band?'전일 종가 ±'+r.band+'% 이내':'전일 종가와 동일')
+ text('stopRange',rangeText(r.stopMin,r.stopMax)+' 아래')
+ text('targetRange',rangeText(r.targetMin,r.targetMax)+' 위')
+ text('tradeBasis',r.bases.join('이나 '))
+ text('waitBuy',r.wait+'분')
+ text('waitCancel',r.wait+'분')
+ text('reinvestRule',r.reinvest===100?'비용을 뺀 잔액에 투자 비중을 적용합니다.':'누적 실현이익 중 '+r.reinvest+'%만 다음 매수 예산에 포함합니다.')
+ text('pickTime',r.pick+'분')
+ text('scopeRule',r.scopes.map(k=>scopeName[k]).join(' → ')+(r.scopes.length>1?' 순서로':'만'))
+ text('reviewRule',(r.hold?'매수 후 '+r.hold+'분과 ':'')+'직전 조사 후 '+r.review+'분이 '+(r.hold?'모두 ':'')+'지나면')
+ $('appliedGuide').hidden=!r.guide
+ text('guideName',strategyLabel(plan))
+ text('guideText',r.guide||'')
+}
+function renderStrategy(s){
+ const plan=s.lockedStrategy||window.strategyEditor?.current()||s.strategy
+ $('strategyOverview').hidden=plan===null
+ if(plan)showRules(plan)
+ else if(plan===null)text('planName','전략 설정 확인 필요 · 새 조사 보류')
+ window.strategyEditor?.refresh(s)
+ const results=Object.values(s.stats?.strategies||{})
+ $('versionResults').hidden=!results.length
+ table('strategyResults',results.map(x=>[x.label,x.research+'회',x.closed+'건',x.closed?pct(x.wins*100/x.closed):'—',pct(x.mean,true),node('b',net(x.net),tone(x.net))]))
+ const a=s.asset,guard=s.protection
+ text('strategySeed',won(s.seed))
+ $('strategyState').hidden=false
+ text('strategyState',s.unstarted?'시작 전':positionLabel(a)+' · '+(a?a.symbol:won(s.cash)))
+ for(const [id,key] of [['planLimit','limit'],['planStop','stop'],['planTarget','target']]){
+  text(id,a?'적용가 '+price(a[key],a.market):'')
+ }
+ text('strategyBudget',s.mode==='demo'?'가상 예시 · GPT 사용 없음':
+  s.limits===undefined?'시장별 하루 최대 6회 · 한국 날짜 기준':dailyBudget(s))
+ text('strategyGuard',!guard?'':guard.threshold==null?'구독 보호 기준을 확인할 수 없어 새 조사를 보류합니다.':
+  '구독 잔여량이 어느 한 구간이라도 '+guard.threshold+'% 이하이거나 조회에 실패하면 새 GPT 조사만 보류합니다. 가격 조건에 따른 매매는 계속합니다.')
+}
+let chosenBook='main'
+function renderComparison(s){
+ const extra=s.comparisons||[],st=s.stats||{},calls=st.attempts||[]
+ const requested=window.strategyEditor?.parallel()
+ if(requested&&Object.entries(requested).every(([id,on])=>extra.some(x=>x.id===id&&x.enabled===on)||(!on&&!extra.some(x=>x.id===id))))$('poolNotice').hidden=true
+ const cards=[{...s,id:'main',performance:st.performance,enabled:true,investigating:s.mainInvestigating},...extra]
+ const count=cards.filter(x=>x.enabled||x.asset).length
+ text('poolCount','운용 대상 '+count+'개 장부')
+ text('poolSharing','누적 공동 조사 '+calls.filter(x=>x.participants>1).length+'회')
+ text('poolCalls','장부별 판단 요청 '+calls.reduce((v,c)=>v+(c.participants||1),0)+'건 · 실제 GPT 조사 시도 '+calls.length+'회')
+ $('poolControls').hidden=!window.strategyEditor
+ const list=$('portfolioList'),focus=list.contains(document.activeElement)?document.activeElement.dataset.book:null
+ list.replaceChildren()
+ if(!cards.some(x=>x.id===chosenBook))chosenBook='main'
+ const name=x=>x.strategy?strategyLabel(x.strategy):'전략 확인 필요'
+ const status=x=>s.mode==='ended'||x.finished?'종료':!x.enabled?(x.asset?'종목 관리 중':'비교 중지'):
+  s.mode==='paused'?'일시정지':x.investigating?'조사 중':positionLabel(x.asset)
+ for(const x of cards){
+  const btn=node('button',''),head=node('div','','line'),middle=node('div','','line'),tail=node('div','','bookTail')
+  btn.dataset.book=x.id;btn.setAttribute('aria-pressed',x.id===chosenBook)
+ const badge=x.id==='main'?'주 장부':x.enabled?'비중 '+x.strategy.rules.allocation+'%':x.asset?'신규 중지':'비교 중지'
+  head.append(node('span',name(x),'bookName'),node('span',badge,'badge'))
+  middle.append(node('span',won(x.equity),'amount'),change(100*(x.equity-x.seed)/x.seed))
+  const perf=x.performance||{}
+  tail.append(node('span',x.asset?x.asset.symbol+' · '+positionLabel(x.asset):status(x)),
+    node('span','매도 '+x.closed+'건 · 승률 '+pct(perf.win)))
+  btn.append(head,middle,tail)
+  btn.onclick=()=>{chosenBook=x.id;renderComparison(data)}
+  list.append(btn)
+  if(x.id===focus)btn.focus({preventScroll:true})
+ }
+ const x=cards.find(x=>x.id===chosenBook),a=x.asset,r=x.report,pr=x.performance||{}
+ holdings('sideHoldings',x)
+ text('compareName',name(x)+(x.id==='main'?' · 주 장부':''))
+ $('compareSettings').hidden=!window.strategyEditor||!x.strategy
+ $('compareSettings').onclick=()=>window.strategyEditor.manage(x.strategy.id)
+ text('comparePeriod',when(x.start)+' 시작 · '+x.end+'까지 · '+status(x)+
+  (x.strategy?' · 투자 비중 '+x.strategy.rules.allocation+'% · 재투자 '+x.strategy.rules.reinvest+'%':''))
+ fields('metricsLine',[['현금',won(x.cash)],['실현 손익',net(x.realized),tone(x.realized)],
+    ['평가 손익',net(x.equity-x.seed-x.realized),tone(x.equity-x.seed-x.realized)],['최대 낙폭',pct(pr.drawdown)]])
+ text('comparePosition',a?a.name+' · '+a.symbol+(a.qty?' · '+a.qty+'주':' · 매수 대기'):
+  x.enabled&&!x.finished&&x.budget!=null?'다음 매수 예산 '+won(x.budget):'현금 보유')
+ text('compareLevels',a?(a.qty?'매수가 '+price(a.entry,a.market):'매수 한도 '+price(a.limit,a.market))+
+  ' · 목표가 '+price(a.target,a.market)+' · 손절가 '+price(a.stop,a.market)+(a.price?' · 최근 '+price(a.price,a.market):''):'')
+ text('compareDecision',r?(r.name||r.market)+' · GPT '+r.action+' 판단 · '+when(r.time)+' KST':'조사 결과 대기')
+ text('compareReason',r?.reason||'')
+ $('compareResearch').hidden=!r
+ $('compareFacts').replaceChildren()
+ for(const [label,value] of [['조사 요약',r?.finding],['기업가치',r?.valuation],['산출 근거',r?.valuation_assumptions],
+    ['예정된 사건',r?.catalyst],['위험 요인',r?.risk]]){
+  if(!value)continue
+  const p=node('p','');p.append(node('b',label+'　'),value);$('compareFacts').append(p)
+ }
+ $('compareLinks').replaceChildren()
+ for(const src of r?.sources||[]){
+  if(!src.url.startsWith('https://'))continue
+  const link=node('a',src.kind+' '+src.date+' ↗')
+  link.href=src.url;link.target='_blank';link.rel='noopener noreferrer';link.title=src.title
+  $('compareLinks').append(link)
+ }
+ text('compareSchedule',x.nextResearch?'한국 '+x.nextResearch.KR+'　·　미국 '+x.nextResearch.US:'')
+ table('compareLog',[...x.events].reverse().map(e=>[when(e.at),e.kind,e.symbol||'—',e.reason,
+    e.qty?e.qty+'주':'—',e.qty?price(e.px,e.market):'—',e.net==null?'—':net(e.net),won(e.cash)]))
+}
+function holdings(id,s){
+ const list=$(id)
+ list.replaceChildren()
+ for(const a of (s.positions||[]).slice(1)){
+  const row=node('div','','holding')
+  row.append(node('b',a.name+' · '+a.symbol+(a.qty?' · '+a.qty+'주':' · 매수 대기')),
+   node('p',(a.qty?'매수가 ':'한도 ')+price(a.entry||a.limit,a.market)+' · 목표 '+price(a.target,a.market)+' · 손절 '+price(a.stop,a.market)+
+    (a.price?' · 최근 '+price(a.price,a.market)+' · '+when(a.at)+' KST':'')+' · '+positionLabel(a)+' · '+(a.provider||'시세 대기'),'muted'))
+  list.append(row)
+ }
+}
+let selectedDecision=''
+for(const key of ['reviewBook','reviewAction'])$(key).onchange=()=>renderReview(data)
+function renderReview(s){
+ const select=$('reviewBook'),old=select.value
+ const books=[['','전체 장부'],['main','주 장부'],...(s.comparisons||[]).map(x=>[x.id,strategyLabel(x.strategy)])]
+ select.replaceChildren(...books.map(([k,title])=>new Option(title,k)))
+ select.value=books.some(([k])=>k===old)?old:''
+ const filter=$('reviewAction').value
+ const rows=(s.reviews||[]).filter(x=>(!select.value||x.book===select.value)&&(!filter||x.action===filter))
+ const sales=rows.filter(x=>x.action==='매수'&&x.result)
+ fields('reviewStats',[['판단 기록',rows.length+'건'],['매수 후 청산',sales.length+'건'],['청산 순손익',sales.length?net(sales.reduce((a,x)=>a+x.result.net,0)):'—'],['관망 후 상승',rows.filter(x=>x.action==='관망'&&x.move>0).length+'건']])
+ $('reviewEmpty').hidden=!!rows.length
+ $('reviewDetail').hidden=!rows.length
+ const list=$('reviewList')
+ list.replaceChildren()
+ if(!rows.length)return
+ const x=rows.find(r=>r.track===selectedDecision)||rows[0]
+ for(const r of rows){
+  const button=node('button','')
+  button.setAttribute('aria-pressed',r===x)
+  const head=node('div','','line')
+  head.append(node('b',r.symbol||r.name||r.market),node('span',r.action,'badge'))
+  button.append(head,node('small',r.plan+' · '+when(r.at)),node('small',r.result?net(r.result.net)+' · '+r.outcome:r.follow||r.outcome))
+  button.onclick=()=>{selectedDecision=r.track;renderReview(data)}
+  list.append(button)
+ }
+ text('reviewTitle',x.name||x.symbol||x.market)
+ text('reviewBadge',x.action)
+ text('reviewWhen',x.plan+'　·　'+when(x.at)+' KST')
+ text('reviewText',x.reason)
+ text('reviewNote',[x.note,x.risk].filter(Boolean).join(' · '))
+ const p=x.result
+ text('reviewVerdict',x.outcome+(p?' · '+net(p.net)+' ('+pct(p.change,true)+')':'')+
+  (x.follow&&x.follow!==x.outcome?' · '+x.follow:'')+(x.move!=null?' '+pct(x.move,true):''))
+ fields('reviewProfit',p?[['체결가 효과',net(p.price)],['환율 효과',net(p.exchange)],['비용·반올림',net(p.costs)],['매도 시각',when(p.sold)]]:[])
+ text('reviewLimit',x.first?when(x.first.at)+' ~ '+when(x.last.at)+' KST · 판단 이후 최대 7일간 관측한 현지 가격 등락입니다. 실제 체결 수익과 다를 수 있습니다.':
+  p?'매수부터 매도까지의 순손익입니다. 슬리피지는 체결가에 포함합니다.':'관측값이 부족하면 결과를 추정하지 않습니다.')
+ const math=x.math,proof=x.evidence?.proof,statement=x.evidence?.statement
+ text('mathStatus',math.status)
+ text('mathDetail',math.computed?math.method+' · '+Number(math.unit)+' × '+math.low+'~'+math.high+'배 = '+math.computed.join(' ~ ')+' '+math.currency+'　·　GPT 제시 '+math.given.join(' ~ '):'독립적으로 계산할 입력값이 부족합니다.')
+ text('mathAssumptions',x.assumptions||'')
+ text('filingStatus',proof?.status||'원문 확인 대기')
+ if(proof?.url?.startsWith('https://')){
+  const link=node('a','　공시 열기 ↗')
+  link.href=proof.url;link.target='_blank';link.rel='noopener noreferrer';$('filingStatus').append(link)
+ }
+ text('statementSource',x.evidence?'네이버 증권 · '+when(x.evidence.at)+' 조회':'자료 수집 대기')
+ text('statementMessage',statement?statement.name+' · '+statement.unit+' · 비율은 %, 배수는 배입니다. 현재 조회한 확정 연간 자료이며 판단 당시와 다를 수 있습니다.':
+  x.evidence?'재무 수치를 확인하지 못했습니다. 다음 수집 시 다시 시도합니다.':'조회 가능한 종목만 정기 수집합니다.')
+ $('statementWrap').hidden=!statement
+ if(statement){
+  $('statementCols').replaceChildren(...['항목',...statement.periods].map(v=>node('th',v)))
+  table('statementRows',statement.rows.map(v=>[v.title,...v.values.map(n=>n?fmt(Number(n)):'—')]))
+ }
+}
+function historyGraph(values,min,max){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('width','132');svg.setAttribute('height','36');svg.setAttribute('aria-hidden','true')
+ const y=v=>33-30*(v-min)/Math.max(1,max-min)
+ const path=(d,color)=>{
+  const p=document.createElementNS(svg.namespaceURI,'path')
+  p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width','1.6')
+  svg.append(p)
+ }
+ path('M0 '+y(500000)+' H132','#dce6e8')
+ path('M'+[500000,...values].map((v,i)=>132*i/values.length+' '+y(v)).join(' L'),'#00826b')
+ return svg
+}
+function showHistory(d){
+ $('historyResults').hidden=false
+ text('historyTitle',d.symbol+' · '+d.sessions+'거래일 · '+(d.signal==='dip'?'평균 아래':'평균 위'))
+ text('historyDates',d.start+' ~ '+d.end+' · 현지 거래일')
+ const buttons=[],values=d.results.flatMap(r=>r.curve)
+ const low=Math.min(499500,...values),high=Math.max(500500,...values)
+ table('historyRows',d.results.map(r=>{
+  const button=node('button',r.plan)
+  buttons.push(button)
+  button.onclick=()=>{
+   buttons.forEach(b=>b.setAttribute('aria-pressed',b===button))
+   $('historyLedger').hidden=false
+   text('historySelection',r.plan+' · '+(r.trades.length?'가상 체결 내역':'매매 조건을 만족한 체결 없음'))
+   table('historyTrades',r.trades.map(t=>[t.start,t.end,t.reason,t.qty+'주',price(t.entry,d.market),price(t.exit,d.market),node('b',net(t.net),tone(t.net))]))
+  }
+  return [button,historyGraph(r.curve,low,high),won(r.cash),change(r.rate),pct(r.drawdown),r.trades.length+'건',r.trades.length?pct(100*r.wins/r.trades.length):'—']
+ }))
+ buttons[0]?.click()
+}
+$('historyForm').onsubmit=async e=>{
+ e.preventDefault()
+ const button=$('historyStart'),api=window.webkit?.messageHandlers?.strategies
+ if(button.disabled)return
+ if(!api)return text('historyStatus','macOS 앱에서 실행할 수 있습니다.')
+ button.disabled=true
+ $('historyResults').hidden=$('historyLedger').hidden=true
+ text('historyStatus','거래일과 통화, 과거 일봉을 확인하고 있습니다.')
+ try{
+  const result=await api.postMessage({action:'backtest',symbol:$('historySymbol').value.trim().toUpperCase(),venue:$('historyVenue').value,sessions:Number($('historySessions').value),signal:$('historySignal').value})
+  if(result.error)throw Error(result.error)
+  showHistory(result)
+  text('historyStatus','전략 이름을 선택하면 개별 체결 내역이 표시됩니다. 그래프의 기준선은 원금입니다.')
+ }catch(err){text('historyStatus',err.message||'백테스트를 실행할 수 없습니다.')}
+ finally{button.disabled=false}
+}
+function renderPanel(s){
+ if(selectedView==='review')return renderReview(s)
+ if(selectedView==='backtest')return
+ if(selectedView==='strategy')return renderStrategy(s)
+ if(selectedView==='parallel')return renderComparison(s)
+ const st=s.stats
+ if(!st)return
+ const p=st.performance, tracks=s.tracks||{}
+ if(selectedView==='home')return
+ if(selectedView==='performance'){
+  text('finished','매도 완료 '+s.closed+'건')
+  fields('metrics',[['승률',pct(p.win)],['평균 거래 수익률',pct(p.mean,true),tone(p.mean)],
+   ['최대 낙폭 (MDD)',pct(p.drawdown),tone(p.drawdown)],['평균 보유 시간',duration(p.holding)]])
+  table('bench',[['KR','코스피'],['US','S&P 500']].map(([m,name])=>{
+   const {first:a,last:b,error}=tracks[m]||{}
+   if(!a||!b)return [name,error?'시세 확인 필요':'첫 관측 대기','—','—','—','—']
+   const market=100*(b.px*b.fx/(a.px*a.fx)-1), own=100*(b.equity/a.equity-1)
+   return [sub(name,error?'갱신 실패 · 직전 값':'시세 '+when(b.stamp)),sub(when(a.at),'최근 비교 '+when(b.at)),
+    change(100*(b.px/a.px-1)),change(market),change(own),change(own-market,'%p')]
+  }))
+  table('dailyEquity',[...st.days].reverse().map(d=>[d.day,won(d.equity),net(d.change),net(d.realized),change(100*(d.equity/s.seed-1))]))
+ }
+ if(selectedView==='cost'){
+  const acc=s.account, list=acc?.windows||[]
+  $('windows').replaceChildren()
+  for(const w of list){
+   const span=w.minutes===10080?'주간':w.minutes%60?w.minutes+'분':w.minutes/60+'시간'
+   const bar=node('progress','');bar.max=100;bar.value=w.remaining;bar.setAttribute('aria-label',span+' 잔여량')
+   const line=node('div','','window')
+   line.append(node('strong',span+' '+w.remaining+'% 남음'),bar,node('small',when(w.reset)+' KST 초기화 예정'))
+   $('windows').append(line)
+  }
+  text('quotaNote',list.length?(acc.error?'갱신 실패 · 마지막 조회 ':'조회 ')+when(acc.at)+' KST · 이 계정의 다른 활동도 포함합니다.':
+   s.mode!=='run'||!window.minuteWatchDesktop?'계정 사용량 페이지에서 확인하세요.':acc?.error?'한도를 가져오지 못했습니다. 계정 사용량 페이지를 확인하세요.':'계정 한도 확인 중')
+  const guard=s.protection
+  text('guardNote',!guard?'':guard.threshold==null?'보호 기준 확인 필요 · 새 조사 보류':
+   '보호 기준 '+guard.threshold+'% · 어느 한 구간이라도 기준 이하이거나 조회에 실패하면 새 GPT 조사를 보류합니다. 메뉴에서 변경할 수 있습니다.')
+  text('budget',dailyBudget(s))
+  text('budgetHelp','전체 장부가 한도를 공유합니다. 공동 조사와 토큰은 한 번만 집계합니다. 이번 주는 한국 시각 '+st.since+' 월요일부터입니다.')
+  table('totals',[['오늘',st.today],['이번 주',st.week],['전체',st.all]].map(([label,u])=>
+    [label,sub(u.total+'회','KR '+u.KR+' · US '+u.US),fmt(u.success),fmt(u.failed),fmt(u.stopped),fraction(u),u.measured+'/'+u.total,...tokenCells(u.measured?u:null)]))
+  table('tokenRows',[...st.attempts].reverse().map(a=>[when(a.at),a.label,a.result,a.converted?'체결':'—',...(a.tokens?tokenCells(a.tokens):['미측정','—','—'])]))
+  $('noAttempts').hidden=Boolean(st.attempts.length)
+ }
+ if(selectedView==='watch'){
+  text('watchCount','판단 '+st.watch.length+'건')
+  table('missed',[...st.watch].reverse().map(w=>{
+   const {first:a,last:b,unsupported,error,split}=tracks[w.key]||{}
+   const ended=s.updated-w.at>604800
+   const label=split?'분할로 비교 중지':unsupported?'코드 확인 불가':error?'시세 갱신 실패':ended?'추적 종료':'정규장 시세 대기'
+   const start=[when(w.at),sub(w.name||w.symbol,w.symbol||'코드 미확인'),w.kind]
+   if(!a||!b||split)return [...start,label,'—','—']
+   return [...start,sub(price(a.px,w.market),when(a.at)),sub(price(b.px,w.market),when(b.at)+(error||ended?' · '+label:'')),
+      b.at>a.at?change((b.px/a.px-1)*100):'다음 관측 대기']
+  }))
+  $('noWatch').hidden=Boolean(st.watch.length)
+ }
+ if(selectedView==='daily'){
+  const d=st.days.find(x=>x.day===pickedDay)||st.days.at(-1),u=d.usage
+  $('datePicker').replaceChildren(...[...st.days].reverse().map(x=>node('option',x.day)))
+  $('datePicker').value=d.day
+  fields('dayMoney',[['평가자산',won(d.equity)],['전 기록일 대비',net(d.change),tone(d.change)],['실현 순손익',net(d.realized),tone(d.realized)],['매수 / 매도',d.buys+'건 / '+d.sells+'건']])
+  fields('dayUsage',[['GPT 조사',u.total+'회'],['응답 / 실패',u.success+'회 / '+u.failed+'회'],['중단 / 진행 중',u.stopped+'회 / '+u.active+'회'],['체결 전환율',fraction(u)]])
+  text('dayTokens','시작일 기준 · 한국 '+u.KR+'회 · 미국 '+u.US+'회 · '+(u.measured?u.measured+'건 측정 · '+tokens(u):'측정된 토큰 기록 없음'))
+  $('journal').replaceChildren()
+  for(const e of d.decisions){
+   const entry=node('div','','entry'),details=node('div','')
+   details.append(node('b',e.kind+'　'+e.name),node('p',e.reason))
+   if(e.strategy)details.append(node('small',e.strategy))
+   entry.append(node('small',when(e.at).slice(6)),details)
+   $('journal').append(entry)
+  }
+  if(!d.decisions.length)text('journal','기록된 판단과 거래가 없습니다.')
+ }
+}
+function render(s){
+ data=s
+ const demo=s.mode==='demo',a=s.asset,r=s.report,profit=s.equity-s.seed
+ text('mode',demo?'가상 예시':s.mode==='run'?'모의 운용':s.mode==='paused'?'일시정지':s.mode==='ended'?'기간 종료':'저장 기록')
+ text('title',demo?'오프라인 재현 · 가상 종목과 예시 판단':'모의 포트폴리오')
+ text('portfolioTitle',s.comparisons?.length?'주 장부 평가자산':'총 평가자산')
+ text('duration',s.unstarted?'첫 운용일부터 60일':when(s.start).slice(0,5)+' 시작　·　'+s.end+' 종료 예정')
+ text('state',s.status);text('time',when(s.mode==='run'?s.updated:s.last)+' KST')
+ $('schedule').hidden=s.mode!=='run'||!s.nextResearch
+ for(const m of ['KR','US'])text('next'+m,s.nextResearch?.[m]||'')
+ text('equity',won(s.equity));text('gain',net(profit)+' ('+(profit>0?'+':'')+(100*profit/s.seed).toFixed(2)+'%)')
+ $('gain').className=tone(profit)
+ fields('money',[['현금 잔액',won(s.cash)],['실현 순손익',net(s.realized),tone(s.realized)],['평가 손익',net(profit-s.realized),tone(profit-s.realized)]])
+ text('count','매도 '+s.closed+'건 · 이익 '+s.wins+'건')
+ text('balance',won(s.seed+s.realized))
+ const vals=[s.seed,...s.events.filter(e=>e.kind==='매도').map(e=>s.seed+e.realized)]
+ if(vals.length===1)vals.push(s.seed)
+ const lo=Math.min(...vals)-1500,hi=Math.max(...vals)+1500
+ const points=vals.map((v,i)=>[400*i/(vals.length-1),86-80*(v-lo)/(hi-lo)])
+ const d='M'+points.map(p=>p.join(' ')).join(' L')
+ $('ref').setAttribute('d','M0 '+points[0][1]+' H400')
+ $('area').setAttribute('d',d+' L400 92 L0 92 Z');$('curve').setAttribute('d',d)
+ holdings('moreHoldings',s)
+ text('position',s.positions?.length>1?s.positions.length+'종목 진행 중':positionLabel(a))
+ const choice=window.strategyEditor?.current()
+ const changing=choice&&choice.id!==s.strategy?.id
+ text('summary',a?a.name+' · '+a.symbol+(a.qty?'　'+a.qty+'주':''):s.strategy===null?'전략 설정 확인 필요':
+  changing?'다음 매수 한도 · 운용 정보 갱신 대기':'다음 매수 한도 '+won(s.budget??s.cash))
+ fields('terms',a?[[a.qty?'매수가':'매수 한도',price(a.entry||a.limit,a.market)],['최근 시세',a.price?price(a.price,a.market):'대기'],['익절 기준',price(a.target,a.market)],['손절 기준',price(a.stop,a.market)]]:[])
+ text('mark',a?(a.price?when(a.at)+' KST 시세 · '+(a.provider||'Yahoo'):'새로운 시세를 기다리고 있습니다.'):'최대 '+(s.strategy?.rules?.slots||1)+'종목까지 매수하며 조건이 맞지 않으면 현금을 유지합니다.')
+ text('research',demo?'예시 판단':'최근 GPT 판단')
+ text('quota',demo?'GPT 사용 없음':s.limits===null?'조사 중단':Object.entries(s.usage).map(([m,u])=>m+' '+(u.picks+u.reviews)+'/'+(s.limits?.[m]??6)).join('　'))
+ const warnings=[s.limits===null?'한도 설정 확인 필요 · GPT 조사 중단':'',s.reportError?'일일 보고서 파일 저장 실패':'',s.trackingWarning?'시장 비교 기록 저장 실패':''].filter(Boolean)
+ if(s.strategyError||s.strategy===null)warnings.push('전략 저장소 확인 필요 · 신규 종목 조사 보류')
+ if(Object.keys(s.comparisonErrors||{}).length)warnings.push('비교 장부 확인 필요 · 새 GPT 조사 보류 · '+Object.keys(s.comparisonErrors).join(', '))
+ if(s.mode==='run'&&s.protection?.reason)warnings.push(s.protection.reason+' · 새 GPT 조사만 보류하고 시세 확인은 계속합니다.')
+ $('notice').hidden=!warnings.length;text('notice',warnings.join(' · '))
+ const measured=s.events.filter(e=>e.tokens?.input_tokens!=null)
+ const latest=measured.at(-1)
+ text('usage',demo?'':latest?'마지막 측정 '+when(latest.at)+' · '+tokens(latest.tokens):'조사 건수는 시도 횟수입니다. 아직 측정된 토큰 기록이 없습니다.')
+ text('decision',r?[r.name||r.market,r.action,when(r.time)].join(' · '):'조사 결과 대기')
+ text('why',r?r.reason:'정규장에 전략에서 선택한 종목 규모별로 조사합니다.')
+ text('risk',r&&r.risk?'위험 요인 · '+r.risk:'')
+ $('links').replaceChildren()
+ if(r&&!demo)for(const src of r.sources){
+  if(!src.url.startsWith('https://'))continue
+  const link=node('a',src.kind+' '+src.date+' ↗')
+  link.href=src.url;link.target='_blank';link.rel='noopener noreferrer';link.title=src.title;$('links').append(link)
+ }
+ rows()
+ renderPanel(s)
+}
+async function poll(){
+ try{
+  const res=await fetch('state',{cache:'no-store',signal:AbortSignal.timeout(5000)})
+  if(!res.ok)throw Error()
+  const s=await res.json()
+  if(!data||s.updated!==data.updated||s.status!==data.status||$('status').className)render(s)
+  $('status').className=''
+  if(s.mode==='run'&&Date.now()/1000-s.updated>120)throw Error()
+ }catch{
+  $('status').className='lost';text('state','모의 운용 연결 확인 필요 · 마지막 기록 표시 중')
+ }
+ setTimeout(poll,4000)
+}
+if(!window.minuteWatchDesktop)poll()
+</script>
+<!-- desktop-strategies -->
+</body></html>

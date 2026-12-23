@@ -158,10 +158,10 @@ class Dashboard:
                 failure=True
 
 
-def serve(dashboard):
+def serve(dashboard,*,paper=False):
     # Random URL in addition to loopback binding and an exact Host check.
     route='/'+secrets.token_urlsafe(22)+'/'
-    html=(HERE/'dashboard.html').read_bytes()
+    html=(HERE/('paper.html' if paper else 'dashboard.html')).read_bytes()
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self,*unused):
             pass
